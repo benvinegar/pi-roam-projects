@@ -17,6 +17,7 @@
 - An artifact is no longer New once a custom view showed it.
 - A thread's picture that isn't there says so by its name, in place of an empty box.
 - The only ticked machine says why it can't be unticked: threads need at least one.
+- On a phone, the dot of a project that needs you no longer touches its name.
 
 ## [0.7.0]
 
