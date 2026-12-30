@@ -160,7 +160,7 @@ export const messages = projectsPlugin.messages({
 		kindTitle: "Projekt mit Threads",
 		makeSecond: "Diese Sitzung ist bereits ein Projekt.",
 		makeElsewhere:
-			"Ein Projekt lebt in einer Sitzung. Drücke + neben Projekte in der Seitenleiste, um eines zu erstellen.",
+			"Ein Projekt gehört zu einer Sitzung. Drücke + neben Projekte in der Seitenleiste, um eines zu erstellen.",
 		tickRead: "Lesen",
 		tickNote: "Notizen aktualisieren und Dateien hinzufügen",
 		tickEdit: "Anweisungen, Dateien und Pins ändern",
@@ -171,7 +171,7 @@ export const messages = projectsPlugin.messages({
 		create: "Projekt erstellen",
 		more: "Mehr anzeigen",
 		needsYou: "Braucht dich",
-		removeFromProjects: "Aus Projekte entfernen",
+		removeFromProjects: "Aus „Projekte“ entfernen",
 		addToProjects: "Zu Projekten hinzufügen",
 		projectPane: "Projekt",
 		threads: "Threads",
@@ -188,7 +188,7 @@ export const messages = projectsPlugin.messages({
 		pinArtifact: "Artefakt pinnen",
 		askPi: "Pi fragen",
 		askPiText:
-			"Erstelle ein Artefakt für dieses Projekt und zeige es in der eigenen Ansicht im Projektpanel. Es sollte zeigen ",
+			"Erstelle ein Artefakt für dieses Projekt und zeige es in der eigenen Ansicht im Projektpanel. Es soll Folgendes zeigen: ",
 		searchArtifacts: "Artefakte suchen",
 		noArtifacts:
 			"Noch keine Artefakte. Die in diesem Projekt erstellten Dokumente, Widgets und Boards werden hier angezeigt.",
@@ -219,7 +219,7 @@ export const messages = projectsPlugin.messages({
 			`Arbeite mit dem Repository in ${path}. Mach dich damit vertraut, dann schlage vor, wo du am besten startest.`,
 		startPlan: "Einen Plan erstellen",
 		startPlanText:
-			"Hilf mir, dieses Projekt zu planen. Frag zuerst, was du wissen musst, und schlage dann die Threads vor, die du starten würdest.",
+			"Hilf mir, dieses Projekt zu planen. Frag mich zuerst, was du wissen musst, und schlage dann die Threads vor, die du starten würdest.",
 		startTools: "Meine Werkzeuge nutzen",
 		startToolsText:
 			"Sieh dir die Werkzeuge und Skills an, die du hier hast, und schlage dann ein paar nützliche Dinge vor, die sie für dieses Projekt tun könnten.",
@@ -254,7 +254,7 @@ export const messages = projectsPlugin.messages({
 		settings: "Einstellungen",
 		files: "Dateien",
 		noFiles: "Noch keine Dateien",
-		dropToPin: "Hierher ziehen, um zu pinnen",
+		dropToPin: "Zum Pinnen hier ablegen",
 		dragToPin: "Ziehe eine Datei hierher, um sie zu pinnen. Agenten lesen gepinnte Dateien zuerst.",
 		places: "Threads laufen auf",
 		placesHint: "Threads starten nur auf den hier markierten Maschinen.",
