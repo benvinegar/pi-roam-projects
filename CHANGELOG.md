@@ -3,6 +3,12 @@
 A project is a session whose agent, the orchestrator, gives work to threads: agents of their own that you can read and
 write to.
 
+## [Unreleased]
+
+### Fixed
+
+- The Projects section no longer disappears for a moment each time you open another session or page.
+
 ## [0.8.0]
 
 ### Changed
