@@ -3,6 +3,13 @@
 A project is a session whose agent, the orchestrator, gives work to threads: agents of their own that you can read and
 write to.
 
+## Unreleased
+
+### Added
+
+- German UI texts: the plugin's messages now include a complete `de` catalog alongside English, so the interface
+  follows the host's language. The prompts and tool descriptions stay English.
+
 ## [0.8.0]
 
 ### Changed
