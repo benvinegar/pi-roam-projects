@@ -188,12 +188,12 @@ export const messages = projectsPlugin.messages({
 		pinArtifact: "Artefakt pinnen",
 		askPi: "Pi fragen",
 		askPiText:
-			"Erstelle ein Artefakt für dieses Projekt und zeige es in der eigenen Ansicht des Projektpanels. Es sollte zeigen ",
+			"Erstelle ein Artefakt für dieses Projekt und zeige es in der eigenen Ansicht im Projektpanel. Es sollte zeigen ",
 		searchArtifacts: "Artefakte suchen",
 		noArtifacts:
 			"Noch keine Artefakte. Die in diesem Projekt erstellten Dokumente, Widgets und Boards werden hier angezeigt.",
 		noArtifactMatch: "Keine Artefakte passen zu deiner Suche.",
-		viewOptions: "Ansichtsoptionen",
+		viewOptions: "Optionen für diese Ansicht",
 		renameView: "Umbenennen",
 		changeArtifact: "Artefakt ändern",
 		removeView: "Ansicht entfernen",
@@ -214,9 +214,9 @@ export const messages = projectsPlugin.messages({
 		startRecent: "Aktuelle Arbeit aufnehmen",
 		startRecentText:
 			"Sieh dir die aktuelle Arbeit hier an: die neuesten Commits, unfertige Branches und offene Pull-Requests. Schlage dann vor, was als Nächstes aufgenommen werden sollte.",
-		startRepo: "Repo hinzufügen",
+		startRepo: "Repository hinzufügen",
 		startRepoText: (path: string) =>
-			`Arbeite mit dem Repository in ${path}. Mach dich damit vertraut, dann schlage vor, wo man am besten startet.`,
+			`Arbeite mit dem Repository in ${path}. Mach dich damit vertraut, dann schlage vor, wo du am besten startest.`,
 		startPlan: "Einen Plan erstellen",
 		startPlanText:
 			"Hilf mir, dieses Projekt zu planen. Frag zuerst, was du wissen musst, und schlage dann die Threads vor, die du starten würdest.",
@@ -254,7 +254,7 @@ export const messages = projectsPlugin.messages({
 		settings: "Einstellungen",
 		files: "Dateien",
 		noFiles: "Noch keine Dateien",
-		dropToPin: "Zum Pinnen hierher ziehen",
+		dropToPin: "Hierher ziehen, um zu pinnen",
 		dragToPin: "Ziehe eine Datei hierher, um sie zu pinnen. Agenten lesen gepinnte Dateien zuerst.",
 		places: "Threads laufen auf",
 		placesHint: "Threads starten nur auf den hier markierten Maschinen.",
@@ -304,9 +304,11 @@ export const messages = projectsPlugin.messages({
 		outcomeFailed: " · fehlgeschlagen",
 		outcomeStopped: " · gestoppt",
 		working: "Arbeitet",
-		alsoWorking: (count: number) => `+${count} weitere`,
+		alsoWorking: (count: number) => (count === 1 ? "+1 weiterer" : `+${count} weitere`),
 		alsoWorkingLabel: (count: number) =>
-			count === 1 ? "1 weitere arbeitet. Alle Threads anzeigen" : `${count} weitere arbeiten. Alle Threads anzeigen`,
+			count === 1
+				? "1 weiterer arbeitet. Alle Threads anzeigen"
+				: `${count} weitere arbeiten. Alle Threads anzeigen`,
 		standNeeds: "Wartet auf dich",
 		standReady: "Bereit zur Überprüfung",
 		standWaiting: "Pausiert",
