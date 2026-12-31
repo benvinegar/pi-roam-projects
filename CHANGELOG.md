@@ -17,10 +17,12 @@ write to.
 - A thread's worktree is kept, and the thread told why, also while it holds commits that are on no branch, tag or remote, or
   changes in files git was told to overlook (`skip-worktree`, `assume-unchanged`).
 - A review or comment by someone who can write to the repository reaches the thread also when many others wrote after them.
+- Very many or very long comments no longer keep a thread from hearing of failed checks and conflicts on its pull request.
 - A thread follows only the pull requests its command opened just then. An older one that the same command listed no longer
   wakes it. Those followed already stay.
 - Characters nobody sees, or that turn text round, are dropped from memory, notes and steps, and written out (`\u202e`) in
-  the names of files and artifacts. Emoji and right-to-left writing stay as they are.
+  the names of files and artifacts. Emoji and right-to-left writing stay as they are. Agents can correct older lines of the
+  memory that hold some.
 - An age of two words ("37 Min." in German) stays on one line on artifact cards and in the lists.
 
 ## [0.9.1]

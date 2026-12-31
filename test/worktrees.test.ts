@@ -234,6 +234,22 @@ it("names changes git was told to overlook, and leaves out files that are only a
 		return true;
 	});
 	assert.equal(git(folder, "ls-files", "-v", "config.txt"), "S config.txt", "the person's own marks stay");
+	// What it advises undoes both marks.
+	writeFileSync(join(folder, "it's mine.txt"), "as it was\n");
+	git(folder, "add", ".");
+	git(folder, "commit", "-qm", "more");
+	for (const mark of ["--skip-worktree", "--assume-unchanged"]) git(folder, "update-index", mark, "it's mine.txt");
+	writeFileSync(join(folder, "it's mine.txt"), "my own\n");
+	const { message } = await removeWorktree(env, folder, context).then(
+		() => assert.fail("it went"),
+		(error: Error) => error,
+	);
+	const advised = [...message.matchAll(/^(git update-index .+)$/gm)].map(([, command]) => command!);
+	assert.equal(advised.length, 2, message);
+	for (const command of advised) execFileSync("sh", ["-c", command], { cwd: folder });
+	assert.doesNotMatch(git(folder, "ls-files", "-v"), /^[a-zS] (config|local|it's)/m);
+	assert.match(git(folder, "status", "--short"), /M config\.txt[\s\S]*it's mine\.txt[\s\S]*M local\.txt/);
+	git(folder, "checkout", "-q", "--", "it's mine.txt");
 	for (const name of ["config.txt", "local.txt"]) writeFileSync(join(folder, name), "as it was\n");
 	assert.equal(await removeWorktree(env, folder, context), repo);
 });

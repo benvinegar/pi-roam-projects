@@ -47,7 +47,7 @@ export type PullNow = {
 	readonly words: readonly { readonly at: string; readonly by: string }[];
 };
 
-const isOpen = ({ is }: PullNow) => is.state === "open" || is.state === "draft";
+export const isOpen = ({ is }: PullNow) => is.state === "open" || is.state === "draft";
 
 /** Those of `now`'s words the thread wasn't told of; none once they woke it often enough (`heard`). */
 export function newWords(before: Watched, now: PullNow, heard: number): PullNow["words"] {
