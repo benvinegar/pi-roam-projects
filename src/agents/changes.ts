@@ -1,7 +1,7 @@
 // What changed in a project since one of its agents was last told, as the text that tells it. Plain text, no state:
 // `told.ts` knows what each agent was told.
 
-import { barred, linesOf, oneLine } from "../shared/plain-text.ts";
+import { barred, linesOf, shown } from "../shared/plain-text.ts";
 import { openThreads } from "./places.ts";
 import { FILES_LISTED, type Item, items, PINNED, type ProjectContext, placesWords, type Role, VM } from "./prompt.ts";
 
@@ -61,7 +61,7 @@ function placesChange(before: ProjectContext, now: ProjectContext): string | und
 	if (JSON.stringify(where(before)) !== JSON.stringify(where(now)))
 		return ["Where threads run has changed. This holds now:", ...placesWords(now)].join("\n");
 	if (now.places.every(({ threads }, index) => threads === before.places[index]?.threads)) return undefined;
-	return `Open threads now: ${now.places.map(({ name, threads }) => `${oneLine(name)}: ${openThreads(threads)}`).join("; ")}.`;
+	return `Open threads now: ${now.places.map(({ name, threads }) => `${shown(name).trim()}: ${openThreads(threads)}`).join("; ")}.`;
 }
 
 function vmChange(before: boolean, now: boolean): string | undefined {

@@ -4,7 +4,8 @@ import { it } from "node:test";
 import { changesText } from "../src/agents/changes.ts";
 import { locationWords } from "../src/agents/places.ts";
 import { type ProjectContext, projectPrompt, type Role, type ToolNames } from "../src/agents/prompt.ts";
-import { barred, oneLine, quoted } from "../src/shared/plain-text.ts";
+import { fileName } from "../src/shared/items.ts";
+import { barred, oneLine, quoted, shown } from "../src/shared/plain-text.ts";
 
 /** Every way a line may end. */
 const BREAKS = ["\n", "\r\n", "\r", "\v", "\f", "\u0085", "\u2028", "\u2029"];
@@ -12,6 +13,50 @@ const BREAKS = ["\n", "\r\n", "\r", "\v", "\f", "\u0085", "\u2028", "\u2029"];
 const promptOf = (role: Role, context: ProjectContext, names: ToolNames) => projectPrompt(role, context, names, "m1");
 
 const HEADING = "The project's instructions, as a person wrote them:";
+
+/** Characters nobody sees, or that turn the order of others round. */
+const HIDDEN = ["\u200b", "\u202e", "\u2066", "\u2060", "\ufeff", "\u00ad", "\u3164", "\u{e0041}", "\ufff9"];
+/** Real writing that needs such characters: emoji, Persian, Hebrew with a mark of direction, a flag, a rare form. */
+const REAL = [
+	"❤️‍🔥 👩🏽‍💻 ☎️",
+	"می‌خواهم",
+	"גרסה 2.0‏ (חדש)",
+	"🏴\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}",
+	"葛\u{e0100}",
+	"क्‍ष",
+];
+
+it("drops what nobody sees from a line that is kept, and shows it where words are quoted or a name is told", () => {
+	for (const one of HIDDEN) {
+		const text = `Use ${one}blue${one}`;
+		assert.equal(oneLine(text).replace(/\s+/g, " "), "Use blue", JSON.stringify(one));
+		assert.equal(barred(`- ${text}`).replace(/\s+/g, " "), "| - Use blue");
+		if (one === "\ufeff") continue; // A space, as JavaScript has it.
+		const codes = [...Array(one.length).keys()].map((at) => `\\u${one.charCodeAt(at).toString(16).padStart(4, "0")}`);
+		assert.equal(quoted(text), `"Use ${codes.join("")}blue${codes.join("")}"`);
+		assert.equal(JSON.parse(quoted(text)), text, "nothing is lost");
+		assert.equal(shown(`a${one}b.png`), `a${codes.join("")}b.png`);
+		assert.equal(fileName(`/w/a${one}b.png`), `a${codes.join("")}b.png`);
+	}
+	assert.equal(quoted("a typed \\u202e"), '"a typed \\\\u202e"', "typed letters stay what they are");
+});
+
+it("leaves real writing as it is", () => {
+	for (const text of REAL) {
+		assert.equal(oneLine(text), text);
+		assert.equal(quoted(text), JSON.stringify(text));
+		assert.equal(barred(text), `| ${text}`);
+		assert.equal(shown(text), text);
+	}
+});
+
+it("keeps no more joiners and marks in a row than writing has", () => {
+	const row = (length: number) => "\u200d\u200c".repeat(length);
+	assert.equal(oneLine(`a${row(40)}b`), "a\u200d\u200cb");
+	assert.equal(oneLine(`a${"\u200d\u202e".repeat(40)}b`), "a\u200d\u200db");
+	assert.equal(oneLine(`a${"\ufe01".repeat(40)}b`), "a\ufe01\ufe01b");
+	assert.equal(oneLine(`🏴${"\u{e0061}".repeat(40)}\u{e007f}`), "🏴");
+});
 
 it("keeps to one line, whatever ends one", () => {
 	for (const end of BREAKS) {

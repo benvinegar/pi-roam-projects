@@ -47,7 +47,7 @@ import { nextAsked, readPulls, wordOfWriter } from "./src/pull-requests/pulls.ts
 import { serveWatch } from "./src/pull-requests/watch.ts";
 import { sameFile, samePin } from "./src/shared/items.ts";
 import { projectIn } from "./src/shared/one-project.ts";
-import { oneLine } from "./src/shared/plain-text.ts";
+import { oneLine, withoutHidden } from "./src/shared/plain-text.ts";
 import { planned } from "./src/shared/plan.ts";
 
 /** How many threads' notes a project keeps, the newest: a long project's old ones go. */
@@ -269,7 +269,8 @@ export default defineFacet((host) => {
 					await memory.update((before) => {
 						if (before.split(old).length !== 2)
 							throw invalid("args", "projects: `old` must occur exactly once in the memory");
-						const after = before.replace(old, () => text);
+						// The person reads the memory as it is kept.
+						const after = before.replace(old, () => withoutHidden(text));
 						if (after.length > MEMORY_MAX) throw invalid("args", MEMORY_FULL);
 						return after;
 					}, ctx);

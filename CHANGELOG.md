@@ -13,6 +13,8 @@ write to.
   after them.
 - A thread follows only the pull requests its command made just then. An older one that the same command printed, as a list
   after `gh pr create` does, no longer wakes it. Those followed already stay.
+- Characters nobody sees, or that turn text round, no longer hide anything: they are dropped from memory, notes and steps,
+  and written out (`\u202e`) in the names of files and artifacts. Emoji and right-to-left writing stay as they are.
 
 ## [0.9.1]
 

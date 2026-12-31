@@ -2,7 +2,7 @@
 // text, no state: the worker says who asks and how the project stands. A change of the project is never told by changing
 // this text, but in the conversation (`changes.ts`, `told.ts`).
 
-import { barred, oneLine } from "../shared/plain-text.ts";
+import { barred, shown } from "../shared/plain-text.ts";
 import { openThreads } from "./places.ts";
 
 /** The installed names of the tools the texts name. */
@@ -120,7 +120,7 @@ export function items(list: readonly Item[]): string[] {
 }
 
 function listed(lines: readonly string[]): string[] {
-	return lines.map((line) => `- ${oneLine(line)}`);
+	return lines.map((line) => `- ${shown(line).trim()}`);
 }
 
 function orchestrator({ spawn, send, stop, ask, addFiles, showArtifact, makeWorktree }: ToolNames): string[] {

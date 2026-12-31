@@ -2,6 +2,7 @@
 
 import { type EpochMs, lastName, matchesWords, type ThingId } from "@earendil-works/pi-roam/v1";
 import type { Pin, ProjectFile } from "../../contract.ts";
+import { shown } from "./plain-text.ts";
 
 /** Whether two files are the same place on the same machine. */
 export function sameFile(a: ProjectFile, b: ProjectFile): boolean {
@@ -55,9 +56,8 @@ const UPLOADED = /[\\/]uploads[\\/][^\\/]+[\\/][0-9a-f]{8}-([^\\/]+)$/;
 /** What a file's row is called: its last name (an upload's own, without Pi's prefix), or the path itself for a root. */
 export function fileName(path: string): string {
 	const uploaded = UPLOADED.exec(path)?.[1];
-	if (uploaded !== undefined) return uploaded;
-	const name = lastName(path);
-	return name === "" ? path : name;
+	const name = uploaded ?? lastName(path);
+	return shown(name === "" ? path : name);
 }
 
 export type SortBy = { readonly by: "name" | "changed"; readonly down: boolean };
