@@ -71,7 +71,7 @@ import { threadReports } from "./src/agents/reports.ts";
 import { PROJECT_SECTION, toldSection } from "./src/agents/told.ts";
 import { BRANCH_PATTERN, makeWorktree, REPO_PATTERN, removeWorktree } from "./src/agents/worktrees.ts";
 import { pullAddress } from "./src/pull-requests/address.ts";
-import { pullsIn } from "./src/pull-requests/pulls-in.ts";
+import { opensPull, pullsIn } from "./src/pull-requests/pulls-in.ts";
 import { fileKey, pinKey, samePin } from "./src/shared/items.ts";
 import { firstProject } from "./src/shared/one-project.ts";
 import { quoted } from "./src/shared/plain-text.ts";
@@ -233,9 +233,18 @@ export default defineFacet((host) => {
 					? { block: STAYS }
 					: undefined,
 		});
+		/** When each call that opens a pull request began, by its id, while it runs. */
+		const began = new Map<string, number>();
 		/** A pull request a thread opens with the GitHub CLI is its output, whether or not it says so. */
 		const pullsOpened = hook(ToolTask, {
+			beforeTool: async (call) => {
+				// Asked again as anything wakes the call: the first time counts.
+				if (opensPull(call.name, call.arguments) && !began.has(call.id)) began.set(call.id, Date.now());
+				return undefined;
+			},
 			afterTool: async (call, result, api, context) => {
+				const since = began.get(call.id);
+				began.delete(call.id);
 				const pulls = pullsIn(call.name, call.arguments, result);
 				const project = held;
 				if (pulls.length > 0 && project !== undefined && orchestrates(api.conversationId) === false) {
@@ -243,7 +252,7 @@ export default defineFacet((host) => {
 					await chord(
 						async (ctx) =>
 							(await getThingWith(ProjectKind, project, "write", ctx)).addPulls(
-								{ conversation, pulls, opened: true },
+								{ conversation, pulls, opened: true, ...(since === undefined ? {} : { since }) },
 								ctx,
 							),
 						context,

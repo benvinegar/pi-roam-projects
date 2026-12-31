@@ -1,6 +1,6 @@
 // Which pull requests a tool call opened: the addresses the GitHub CLI's `gh pr create` printed. What else the same command
 // printed may name others, so an address found here is followed only once GitHub says that the signed-in account wrote it
-// (`pulls.ts`).
+// (`pulls.ts`), and no longer than it takes to hear that it is older than the command (`isOlder`).
 
 import { PULL_PATTERN } from "../../contract.ts";
 import { fewPulls, pullAddresses } from "./address.ts";
@@ -11,10 +11,15 @@ const QUOTED = /'[^'\n]*'|"(?:\\.|(?!\$\()[^"\\\n])*"/g;
 /** `gh pr create` prints the address alone on a line; a script may put words before it. */
 const PRINTED = new RegExp(`(?:^|\\s)(${PULL_PATTERN})$`);
 
+/** Whether call `name` with `args` opens a pull request. */
+export function opensPull(name: string, args: Readonly<Record<string, unknown>>): boolean {
+	if (name !== "bash" || typeof args.command !== "string") return false;
+	return /\bgh\s+pr\s+create\b/.test(args.command.replace(QUOTED, '""'));
+}
+
 /** The pull requests call `name` with `args` opened, by what it answered; none for any other call. */
 export function pullsIn(name: string, args: Readonly<Record<string, unknown>>, result: unknown): string[] {
-	if (name !== "bash" || typeof args.command !== "string") return [];
-	if (!/\bgh\s+pr\s+create\b/.test(args.command.replace(QUOTED, '""'))) return [];
+	if (!opensPull(name, args)) return [];
 	const lines = textsIn(result).flatMap((text) => text.split(/\r?\n/));
 	return fewPulls(pullAddresses(lines.flatMap((line) => PRINTED.exec(line.trim())?.[1] ?? [])));
 }

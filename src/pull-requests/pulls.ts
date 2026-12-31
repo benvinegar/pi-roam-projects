@@ -10,13 +10,14 @@ import type { PullNow } from "./news.ts";
 /** Where `gh` may be: an app started from the desktop has none of the shell's PATH. */
 const PLACES = ["gh", "/opt/homebrew/bin/gh", "/usr/local/bin/gh", "/home/linuxbrew/.linuxbrew/bin/gh"];
 
-const FIELDS = "url,state,isDraft,title,statusCheckRollup,headRefOid,mergeable,author,comments,reviews";
+const FIELDS = "url,createdAt,state,isDraft,title,statusCheckRollup,headRefOid,mergeable,author,comments,reviews";
 const TIMEOUT_MS = 15_000;
 const TITLE_MAX = 300;
 
 /** What `gh pr view` answers of what is asked: untrusted, each field checked as it is read. */
 type Answer = {
 	readonly url?: unknown;
+	readonly createdAt?: unknown;
 	readonly state?: unknown;
 	readonly isDraft?: unknown;
 	readonly title?: unknown;
@@ -60,6 +61,7 @@ export function nextAsked(urls: readonly string[], at: (url: string) => number):
 }
 
 const UNKNOWN: PullNow = {
+	made: undefined,
 	address: undefined,
 	is: { state: "unknown", checks: "none", title: "" },
 	head: "",
@@ -92,6 +94,7 @@ export function pullNow(text: string, reader: string): PullNow {
 		title: typeof title === "string" ? title.slice(0, TITLE_MAX) : "",
 	};
 	return {
+		made: typeof answer.createdAt === "string" ? answer.createdAt : undefined,
 		address: typeof answer.url === "string" ? pullAddress(answer.url) : undefined,
 		is,
 		head: typeof headRefOid === "string" ? headRefOid : "",

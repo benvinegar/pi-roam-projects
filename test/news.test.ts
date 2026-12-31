@@ -20,6 +20,7 @@ const fresh: Watched = { conversation: "2" as ConversationKey, failed: "", confl
 const now = (
 	over: Partial<PullNow> & { checks?: PullNow["is"]["checks"]; state?: PullNow["is"]["state"] },
 ): PullNow => ({
+	made: undefined,
 	address: undefined,
 	is: { state: over.state ?? "open", checks: over.checks ?? "passed", title: "" },
 	head: over.head ?? "aaa",

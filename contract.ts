@@ -198,9 +198,17 @@ export const ProjectKind = projectsPlugin.thing("project", {
 		),
 		/** Adds files or folders, as what thread `conversation` made when given; one there already moves to the end. */
 		addFiles: method(obj({ files: arr(ProjectFile, { max: FILES_AT_ONCE }), conversation: opt(ConversationKey) })),
-		/** Adds pull requests a thread works on; of those it `opened` it hears (`Watch`). */
+		/**
+		 * Adds pull requests a thread works on; of those it `opened` it hears (`Watch`). `since`: when the command that
+		 * opened them began, so one made long before is none of them.
+		 */
 		addPulls: method(
-			obj({ conversation: ConversationKey, pulls: arr(PullUrl, { max: PULLS_KEPT }), opened: opt(bool()) }),
+			obj({
+				conversation: ConversationKey,
+				pulls: arr(PullUrl, { max: PULLS_KEPT }),
+				opened: opt(bool()),
+				since: opt(int({ min: 0 })),
+			}),
 		),
 		/** Adds a line to the shared memory. */
 		remember: method(obj({ line: str({ min: 1, max: 1_000 }) })),

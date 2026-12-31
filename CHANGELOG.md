@@ -11,6 +11,8 @@ write to.
   files git was told to overlook (`skip-worktree`, `assume-unchanged`). It says which.
 - A review or comment by someone who can write to the repository reaches the thread also when many who can only read wrote
   after them.
+- A thread follows only the pull requests its command made just then. An older one that the same command printed, as a list
+  after `gh pr create` does, no longer wakes it. Those followed already stay.
 
 ## [0.9.1]
 

@@ -89,7 +89,8 @@ opened one is told when
 - its branch conflicts, or
 - someone who can write to the repository reviews it or comments.
 
-It follows only those written by the account signed in to `gh` where Pi runs, the newest two hundred of a project, until
+It follows only those made while that command ran (give or take an hour, as clocks differ) and written by the account signed
+in to `gh` where Pi runs, the newest two hundred of a project, until
 they are merged or closed. One that can't be read for about two hours is followed no more.
 
 Who can write to a repository is what GitHub says, and it says so only to accounts that can write there too. In a repository
