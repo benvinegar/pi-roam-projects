@@ -167,3 +167,26 @@ it("keeps what it knows of a pull request while GitHub can't be read", async (t)
 		await until(project.pulls!, (all) => all[url]!.is.state === "merged", within("the next good read", ctx));
 	}, context);
 });
+
+it("corrects a memory line as agents read it, and keeps no line, step or note that says nothing", async () => {
+	const session = ids.session("s1");
+	const where = await k.workspace(session);
+	const project = await k.thingIn(where);
+	const ann = await k.person("Ann");
+	await k.role(where, project, { kind: "person", person: ann.person }, "editor");
+	await k.holding(ann, where, project, (ref, ctx) =>
+		ref.setMemory!({ memory: "- Films\u200b are\u2060 720p\n- Cut\u202e it", was: "" }, ctx),
+	);
+	await k.holding({ kind: "worker", session }, where, project, async (ref, ctx) => {
+		const conversation = "2" as ConversationKey;
+		await ref.editMemory!({ old: "Films are 720p", new: "Films are\u200b 1080p" }, ctx);
+		await until(ref.memory!, (memory) => memory === "- Films are 1080p\n- Cut it", within("the memory", ctx));
+		await ref.editMemory!({ old: "Cut\u200b it", new: "Cut them" }, ctx);
+		await until(ref.memory!, (memory) => memory === "- Films are 1080p\n- Cut them", within("the memory", ctx));
+		const nothing = "\u200b \u2060";
+		await assert.rejects(ref.editMemory!({ old: "\u200b", new: "x" }, ctx), /exactly once/);
+		await assert.rejects(ref.remember!({ line: nothing }, ctx), /says nothing/);
+		await assert.rejects(ref.setNote!({ conversation, line: nothing }, ctx), /says nothing/);
+		await assert.rejects(ref.setPlan!({ conversation, steps: ["Cut", nothing] }, ctx), /says nothing/);
+	});
+});

@@ -13,6 +13,7 @@ write to.
   after them.
 - Very many or very long comments no longer keep a thread from hearing of its pull request. Only who wrote, and when, is
   read, and failed checks and conflicts are known without it.
+- Agents can correct a line of the memory that holds characters nobody sees.
 - A thread follows only the pull requests its command made just then. An older one that the same command printed, as a list
   after `gh pr create` does, no longer wakes it. Those followed already stay.
 - Characters nobody sees, or that turn text round, no longer hide anything: they are dropped from memory, notes and steps,

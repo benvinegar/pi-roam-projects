@@ -202,7 +202,8 @@ export default defineFacet((host) => {
 				},
 				setNote: async ({ conversation, line, status }, ctx) => {
 					const at = Date.now() as EpochMs;
-					await notes.update((before) => newest({ ...before, [conversation]: { line: oneLine(line), at } }), ctx);
+					const said = saying(line);
+					await notes.update((before) => newest({ ...before, [conversation]: { line: said, at } }), ctx);
 					await change(
 						conversation,
 						({ files, pulls }) => ({ files, pulls, ...(status === undefined ? {} : { status }) }),
@@ -214,7 +215,7 @@ export default defineFacet((host) => {
 					await plans.update((all) => {
 						// The newest thread last, so the oldest go first.
 						const { [conversation]: before, ...others } = all;
-						const next = planned(before, steps?.map(oneLine), done);
+						const next = planned(before, steps?.map(saying), done);
 						if (next === undefined) throw invalid("args", "projects: give `steps` before `done`");
 						return Object.fromEntries([...Object.entries(others), [conversation, next]].slice(-NOTES_KEPT));
 					}, ctx);
@@ -259,7 +260,7 @@ export default defineFacet((host) => {
 				remember: async ({ line }, ctx) => {
 					await memory.update((before) => {
 						const kept = before.trimEnd();
-						const after = `${kept}${kept === "" ? "" : "\n"}- ${oneLine(line)}`;
+						const after = `${kept}${kept === "" ? "" : "\n"}- ${saying(line)}`;
 						if (after.length > MEMORY_MAX) throw invalid("args", MEMORY_FULL);
 						return after;
 					}, ctx);
@@ -267,10 +268,11 @@ export default defineFacet((host) => {
 				},
 				editMemory: async ({ old, new: text }, ctx) => {
 					await memory.update((before) => {
-						if (before.split(old).length !== 2)
+						// Agents are told the memory without what nobody sees, and from now on it is kept so.
+						const [kept, gone] = [withoutHidden(before), withoutHidden(old)];
+						if (gone === "" || kept.split(gone).length !== 2)
 							throw invalid("args", "projects: `old` must occur exactly once in the memory");
-						// The person reads the memory as it is kept.
-						const after = before.replace(old, () => withoutHidden(text));
+						const after = kept.replace(gone, () => withoutHidden(text));
 						if (after.length > MEMORY_MAX) throw invalid("args", MEMORY_FULL);
 						return after;
 					}, ctx);
@@ -427,6 +429,13 @@ export default defineFacet((host) => {
 		},
 	});
 });
+
+/** What an agent wrote, on one line; refused when there is nothing to see in it. */
+function saying(text: string): string {
+	const line = oneLine(text);
+	if (line === "") throw invalid("args", "projects: a line you gave says nothing");
+	return line;
+}
 
 /** Whether a pull request is over: it is followed no more. */
 const isDone = (is: PullState | undefined) => is?.state === "merged" || is?.state === "closed";
