@@ -278,6 +278,13 @@
 	font: var(--semantic-typography-ui-secondary);
 }
 
+/* Some languages say an age in two words ("37 Min."): the name beside it gives way, not the age. */
+.threadTime,
+.itemTime {
+	flex: none;
+	white-space: nowrap;
+}
+
 .threadLine {
 	display: -webkit-box;
 	grid-column: 2 / -1;

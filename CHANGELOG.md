@@ -9,6 +9,7 @@ write to.
 
 - A thread that updates its line or ticks off a step while one long script runs no longer shows as quiet. Its own updates
   count as news now, in the list, above the composer and on its card.
+- An age of two words, as German has them ("37 Min."), stays on one line on artifact cards and in the lists.
 
 ## [0.9.1]
 
