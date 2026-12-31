@@ -9,6 +9,8 @@ write to.
 
 - Removing a thread's worktree is also refused while it holds commits that are on no branch, tag or remote, or changes in
   files git was told to overlook (`skip-worktree`, `assume-unchanged`). It says which.
+- A review or comment by someone who can write to the repository reaches the thread also when many who can only read wrote
+  after them.
 
 ## [0.9.1]
 

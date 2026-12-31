@@ -126,37 +126,41 @@ function newestWords(author: string, words: readonly Word[]): PullNow["words"] {
 	return all.filter(({ by }, index) => all.findIndex((one) => one.by === by) === index);
 }
 
-/** How many of those who wrote are asked about for one piece of news, and how long GitHub's answer holds. */
+/** How many of those who wrote one look asks GitHub about, and how long its answer holds. */
 const WRITERS_ASKED = 5;
 const MAY_WRITE_MS = 600_000;
-const mayWrite = new Map<string, { readonly may: boolean; readonly until: number }>();
+const mayWrite = new Map<string, { readonly may: boolean; readonly at: number }>();
 
 /**
  * The newest of `words` on the pull request at `url` by someone who can write to its repository. GitHub tells that only
- * someone who can write there too, so there is none in a repository where the reader can't.
+ * someone who can write there too, so there is none in a repository where the reader can't. Who was never asked about, or
+ * longest ago, comes first: however many can't write, a later look gets to who can.
  */
 export async function wordOfWriter(
 	url: string,
 	words: PullNow["words"],
 ): Promise<PullNow["words"][number] | undefined> {
 	const [owner, repository] = new URL(url).pathname.split("/").slice(1);
-	for (const word of words.slice(0, WRITERS_ASKED)) {
-		const path = `repos/${owner}/${repository}/collaborators/${encodeURIComponent(word.by)}/permission`;
-		const known = mayWrite.get(path);
-		let may = known?.may;
-		if (known === undefined || known.until < Date.now()) {
-			const answer = await gh(["api", "--hostname", "github.com", path, "--jq", ".permission"]);
-			may = answer !== undefined && ["admin", "write"].includes(answer.trim());
-			mayWrite.delete(path);
-			mayWrite.set(path, { may, until: Date.now() + MAY_WRITE_MS });
-			for (const oldest of mayWrite.keys()) {
-				if (mayWrite.size <= 1_000) break;
-				mayWrite.delete(oldest);
-			}
+	const pathOf = (by: string) => `repos/${owner}/${repository}/collaborators/${encodeURIComponent(by)}/permission`;
+	const askedAt = (by: string) => mayWrite.get(pathOf(by))?.at ?? 0;
+	const due = words
+		.filter(({ by }) => Date.now() - askedAt(by) >= MAY_WRITE_MS)
+		.toSorted((a, b) => askedAt(a.by) - askedAt(b.by))
+		.slice(0, WRITERS_ASKED);
+	for (const { by } of due) {
+		const path = pathOf(by);
+		const answer = await gh(["api", "--hostname", "github.com", path, "--jq", ".permission"]);
+		mayWrite.delete(path);
+		const may = ["admin", "write"].includes(answer?.trim() ?? "");
+		mayWrite.set(path, { may, at: Date.now() });
+		for (const oldest of mayWrite.keys()) {
+			if (mayWrite.size <= 1_000) break;
+			mayWrite.delete(oldest);
 		}
-		if (may === true) return word;
+		if (may) break;
 	}
-	return undefined;
+	// An answer too old to hold counts for nobody until GitHub gave it again.
+	return words.find(({ by }) => mayWrite.get(pathOf(by))?.may === true && Date.now() - askedAt(by) < MAY_WRITE_MS);
 }
 
 function listOf(value: unknown): readonly Word[] {

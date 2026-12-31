@@ -218,3 +218,21 @@ it("keeps one set of limits for a pull request, however it is written and wherev
 		[url(6)],
 	);
 });
+
+it("finds who can write to the repository behind any number of people who only read it", async () => {
+	const address = url(8, "maya/readers");
+	const readers = Array.from({ length: 12 }, (_, index) => `reader-${index}`);
+	await onGitHub(address, {
+		comments: [
+			word("mo", "MEMBER", "2026-01-01T00"),
+			...readers.map((login, index) => word(login, "MEMBER", `2026-01-02T${String(index).padStart(2, "0")}`)),
+		],
+	});
+	for (const login of readers) await permission("maya/readers", login, "read");
+	await permission("maya/readers", "mo", "write");
+	await opened(address);
+	const looks = [];
+	for (let look = 0; look < 4; look++) looks.push((await news()).map(({ by }) => by));
+	assert.deepEqual(looks.findLast((by) => by.length > 0) ?? [], ["mo"]);
+	assert.ok((await calls("+ api --hostname github.com repos/")).length <= 13, "nobody is asked about twice");
+});
