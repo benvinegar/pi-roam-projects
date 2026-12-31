@@ -3,6 +3,13 @@
 A project is a session whose agent, the orchestrator, gives work to threads: agents of their own that you can read and
 write to.
 
+## Unreleased
+
+### Fixed
+
+- Removing a thread's worktree is also refused while it holds commits that are on no branch, tag or remote, or changes in
+  files git was told to overlook (`skip-worktree`, `assume-unchanged`). It says which.
+
 ## [0.9.1]
 
 ### Fixed
