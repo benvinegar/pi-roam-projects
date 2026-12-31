@@ -308,7 +308,7 @@ export default defineFacet((host) => {
 					if (written.length === 0) return [];
 					const over = all.filter((url) => isDone(pulls.value.value[url]?.is));
 					const open = all.filter((url) => !over.includes(url));
-					const now = await readPulls(nextAsked(open, askedAt));
+					const now = await readPulls(nextAsked(open, askedAt), { words: true });
 					for (const [url, pull] of now) {
 						const { is, address = url } = pull;
 						const again = address !== url && all.includes(address);

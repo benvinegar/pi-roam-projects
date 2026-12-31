@@ -23,7 +23,7 @@ echo "+ $*" >> calls
 sleep 0.05
 case "$1 $2" in
 "api --hostname") f=$(printf %s "$4" | tr / _); [ -f "$f" ] && cat "$f" ;;
-"pr view") f=$(printf %s "$3" | tr / _); [ -f "$f" ] && cat "$f" ;;
+"pr view") f=$(printf %s "$3" | tr / _); case "$5" in *comments*) [ ! -f "$f.words" ] || f=$f.words ;; esac; [ -f "$f" ] && cat "$f" ;;
 esac
 code=$?
 echo "- $*" >> calls
@@ -253,4 +253,40 @@ it("follows the pull request a command made, and none that was there long before
 	const urls = async () => (await news()).map(({ url }) => url).toSorted();
 	assert.deepEqual(await urls(), [made, kept]);
 	assert.deepEqual(await urls(), [made, kept], "for good");
+});
+
+it("hears of failed checks also while the comments can't be read, and of the comments once they can", async () => {
+	const address = url(9, "maya/crowd");
+	await onGitHub(address, {
+		statusCheckRollup: [{ conclusion: "FAILURE" }],
+		comments: [word("mo", "MEMBER", "2026-01-01")],
+	});
+	await permission("maya/crowd", "mo", "write");
+	// More than one answer may hold: what a call for the comments would bring if it asked for their text.
+	const words = join(bin, `${address.replaceAll("/", "_")}.words`);
+	await writeFile(words, "x".repeat(5 * 1024 * 1024));
+	await opened(address);
+	const [failed, ...none] = await news();
+	assert.deepEqual([failed?.kind, none], ["failed", []]);
+	await asAgents((ref, ctx) => ref.newsTold!({ news: failed! }, ctx));
+	for (let look = 0; look <= MISSED_MAX; look++) await news();
+	await rm(words);
+	assert.deepEqual(
+		(await news()).map(({ kind, by }) => [kind, by]),
+		[["said", "mo"]],
+	);
+	const asked = await calls(`+ pr view ${address} --json `);
+	assert.ok(asked.every((call) => !call.includes("comments") || /--jq .*authorAssociation/.test(call)));
+});
+
+it("asks about who wrote first, first", async () => {
+	const address = url(10, "maya/queue");
+	const people = Array.from({ length: 8 }, (_, index) => word(`person-${index}`, "MEMBER", `2026-01-0${index + 1}`));
+	await onGitHub(address, { comments: people });
+	await permission("maya/queue", "person-0", "write");
+	await opened(address);
+	assert.deepEqual(
+		(await news()).map(({ by }) => by),
+		["person-0"],
+	);
 });
