@@ -1,4 +1,4 @@
-// Every language says what the English does: the same texts, with the same values in them.
+// Another language's texts are those of the English, with the same values in them. One it lacks is listed and passes.
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { messages } from "../messages.ts";
@@ -9,7 +9,7 @@ const [english, ...others] = messages.translations.map(({ locale, messages: text
 	texts: texts as Readonly<Record<string, Message>>,
 }));
 
-/** What a text must have in every language: its values, one of each at 0 and at 1 too, and the spaces round it. */
+/** What a text has in every language: its values, one of each at 0 and at 1 too, and the spaces round it. */
 function shapeOf(message: Message) {
 	const spaces = (text: string) => [/^\s/.test(text), /\s$/.test(text)];
 	if (typeof message === "string") return { spaces: spaces(message) };
@@ -31,12 +31,15 @@ it("has English first and German beside it", () => {
 });
 
 for (const { locale, texts } of others)
-	it(`has every text in ${locale}, with its values`, () => {
-		assert.deepEqual(Object.keys(texts).sort(), Object.keys(english!.texts).sort());
-		for (const [key, message] of Object.entries(english!.texts)) {
-			const other = texts[key]!;
-			assert.notEqual(typeof other === "string" ? other.trim() : other, "", key);
-			assert.equal(typeof other, typeof message, key);
-			assert.deepEqual(shapeOf(other), shapeOf(message), `${locale}: ${key}`);
+	it(`says in ${locale} what the English does, with its values`, (t) => {
+		for (const [key, message] of Object.entries(texts)) {
+			const source = english!.texts[key];
+			assert.ok(source !== undefined, `${locale}: ${key} is no text of the English`);
+			assert.equal(typeof message, typeof source, `${locale}: ${key}`);
+			assert.notEqual(typeof message === "string" ? message.trim() : message, "", `${locale}: ${key}`);
+			assert.deepEqual(shapeOf(message), shapeOf(source), `${locale}: ${key}`);
 		}
+		// Pi shows the English for these.
+		const missing = Object.keys(english!.texts).filter((key) => !Object.hasOwn(texts, key));
+		if (missing.length > 0) t.diagnostic(`not in ${locale} yet: ${missing.join(", ")}`);
 	});

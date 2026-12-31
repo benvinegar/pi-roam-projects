@@ -1,8 +1,14 @@
-// The plugin's texts people read.
+// The plugin's texts people read. English is the source; Pi shows it for each text another language lacks.
 
+import type { Catalog, CatalogShape } from "@earendil-works/pi-roam/v1";
 import { projectsPlugin } from "./plugin.ts";
 
-export const messages = projectsPlugin.messages({
+/** `Plugin.messages` wants every text in every language: here one may lack some, but has none that English doesn't. */
+const inLanguages = <E extends Catalog>(
+	texts: { readonly en: E } & { readonly [locale: string]: Partial<CatalogShape<NoInfer<E>>> },
+) => projectsPlugin.messages<E>(texts as { readonly [locale: string]: CatalogShape<E> });
+
+export const messages = inLanguages({
 	en: {
 		kindTitle: "Project with threads",
 		makeSecond: "This session is a project already.",
