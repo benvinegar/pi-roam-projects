@@ -8,7 +8,7 @@ write to.
 ### Added
 
 - German UI texts: the plugin's messages now include a complete `de` catalog alongside English, so the interface
-  follows the host's language. The prompts and tool descriptions stay English.
+  follows the language you chose in Pi. The prompts and tool descriptions stay English. By @dplush (#6).
 
 ## [0.9.1]
 

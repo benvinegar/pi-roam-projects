@@ -212,6 +212,9 @@ npm run check
 npm test
 ```
 
+A text people read goes into `messages.ts` in every language there. A test fails while one lacks a text or a value in it.
+The German uses the words of Pi Roam's own German catalog, such as Rechner for machine and Anheften for pin.
+
 `PROJECTS_SHOTS=<folder> npm test` keeps a screenshot of each step of the end-to-end tests. Two tests need a second
 machine, which is yours over SSH: they are skipped unless `ssh 127.0.0.1` works without a password.
 
