@@ -172,7 +172,8 @@ changes while it rests are told at once, and nobody is woken for them. The conve
 compaction or a handoff an agent starts with the whole project again.
 
 The exact words are in [`src/agents/prompt.ts`](../src/agents/prompt.ts) and
-[`src/agents/changes.ts`](../src/agents/changes.ts).
+[`src/agents/changes.ts`](../src/agents/changes.ts). The interface texts in [`messages.ts`](../messages.ts) are localized,
+in English and German (`de`); the prompts and tool descriptions stay English.
 
 ## Tools for agents
 
@@ -213,6 +214,18 @@ npm test
 
 `PROJECTS_SHOTS=<folder> npm test` keeps a screenshot of each step of the end-to-end tests. Two tests need a second
 machine, which is yours over SSH: they are skipped unless `ssh 127.0.0.1` works without a password.
+
+### Add or correct a language
+
+The texts people read are in [`messages.ts`](../messages.ts), and English is the source. A new or changed text needs only
+its English: Pi shows that wherever a language lacks a text, so a translation can follow later.
+
+- To correct a text, change the words between the quotes and keep every `${…}`. To add a language, add its code, such as
+  `fr`, after `de` with the texts you have. It needn't be complete.
+- Use the words Pi Roam itself uses. Its translations, and a glossary for each language, are in
+  `node_modules/@earendil-works/pi-roam/plugins/translations/catalogs`.
+- `npm run translations` lists what a language lacks, and the texts whose English changed after their translation.
+  `npm test` fails only on a text that English doesn't have, or one with other values than the English.
 
 ### Run it from a folder
 
