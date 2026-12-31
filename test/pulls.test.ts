@@ -218,3 +218,39 @@ it("keeps one set of limits for a pull request, however it is written and wherev
 		[url(6)],
 	);
 });
+
+it("finds who can write to the repository behind any number of people who only read it", async () => {
+	const address = url(8, "maya/readers");
+	const readers = Array.from({ length: 12 }, (_, index) => `reader-${index}`);
+	await onGitHub(address, {
+		comments: [
+			word("mo", "MEMBER", "2026-01-01T00"),
+			...readers.map((login, index) => word(login, "MEMBER", `2026-01-02T${String(index).padStart(2, "0")}`)),
+		],
+	});
+	for (const login of readers) await permission("maya/readers", login, "read");
+	await permission("maya/readers", "mo", "write");
+	await opened(address);
+	const looks = [];
+	for (let look = 0; look < 4; look++) looks.push((await news()).map(({ by }) => by));
+	assert.deepEqual(looks.findLast((by) => by.length > 0) ?? [], ["mo"]);
+	assert.ok((await calls("+ api --hostname github.com repos/")).length <= 13, "nobody is asked about twice");
+});
+
+it("follows the pull request a command made, and none that was there long before", async () => {
+	const failed = { statusCheckRollup: [{ conclusion: "FAILURE" }] };
+	const began = Date.now();
+	const at = (time: number) => new Date(time).toISOString();
+	const [old, made, kept] = [url(1, "maya/ages"), url(2, "maya/ages"), url(3, "maya/ages")];
+	await onGitHub(old, { ...failed, createdAt: at(began - 2 * 86_400_000) });
+	await onGitHub(made, { ...failed, createdAt: at(began + 1_000) });
+	await onGitHub(kept, { ...failed, createdAt: at(began - 2 * 86_400_000) });
+	// One followed since before this was asked stays, also when a command names it again.
+	await opened(kept);
+	await asAgents((ref, ctx) =>
+		ref.addPulls!({ conversation: THREAD, pulls: [old, made, kept], opened: true, since: began }, ctx),
+	);
+	const urls = async () => (await news()).map(({ url }) => url).toSorted();
+	assert.deepEqual(await urls(), [made, kept]);
+	assert.deepEqual(await urls(), [made, kept], "for good");
+});

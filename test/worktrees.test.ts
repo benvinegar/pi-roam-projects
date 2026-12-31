@@ -215,3 +215,38 @@ it("takes no branch git or a shell would read as something else", () => {
 	for (const good of ["fix-login", "threads/v1.2_x"]) assert.match(good, pattern);
 	for (const bad of ["-D", "a b", "a;b", "../x", "a//b", "a/"]) assert.doesNotMatch(bad, pattern);
 });
+
+it("names changes git was told to overlook, and leaves out files that are only absent", async () => {
+	const { folder } = await makeWorktree(env, repo, "cut", context);
+	for (const name of ["config.txt", "local.txt", "far.txt"]) writeFileSync(join(folder, name), "as it was\n");
+	git(folder, "add", ".");
+	git(folder, "commit", "-qm", "files");
+	git(folder, "update-index", "--skip-worktree", "config.txt", "far.txt");
+	git(folder, "update-index", "--assume-unchanged", "local.txt", "a.txt");
+	writeFileSync(join(folder, "config.txt"), "my own\n");
+	writeFileSync(join(folder, "local.txt"), "my own\n");
+	rmSync(join(folder, "far.txt"));
+	await assert.rejects(removeWorktree(env, folder, context), ({ message }: Error) => {
+		assert.match(
+			message,
+			/git was told to overlook changes in these files, which would be lost: config\.txt, local\.txt\. /,
+		);
+		return true;
+	});
+	assert.equal(git(folder, "ls-files", "-v", "config.txt"), "S config.txt", "the person's own marks stay");
+	for (const name of ["config.txt", "local.txt"]) writeFileSync(join(folder, name), "as it was\n");
+	assert.equal(await removeWorktree(env, folder, context), repo);
+});
+
+it("keeps a worktree whose commits no branch has", async () => {
+	const { folder } = await makeWorktree(env, repo, "cut", context);
+	git(folder, "checkout", "-q", "--detach");
+	for (const name of ["one", "two"]) git(folder, "commit", "-qm", name, "--allow-empty");
+	await assert.rejects(
+		removeWorktree(env, folder, context),
+		/commits here are on no branch, tag or remote, and would be lost: 2\. /,
+	);
+	assert.ok(existsSync(folder));
+	git(folder, "branch", "kept");
+	assert.equal(await removeWorktree(env, folder, context), repo);
+});

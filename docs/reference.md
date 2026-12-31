@@ -76,8 +76,8 @@ shows the card. A line above the composer names the threads that work now.
 
 A thread that changes code makes a branch and a worktree under `~/.pi-projects` on its machine. If the repository isn't
 there yet, it is cloned first. The worktree is removed when the work is merged or dropped, and never while it holds
-uncommitted changes or ignored files, such as `.env`, that an install or a build wouldn't make again. Agents without Bash
-make and remove none.
+uncommitted changes, commits that no branch, tag or remote has, or ignored files, such as `.env`, that an install or a
+build wouldn't make again. Agents without Bash make and remove none.
 
 ## Pull requests
 
@@ -90,7 +90,8 @@ opened one is told when
 - its branch conflicts, or
 - someone who can write to the repository reviews it or comments.
 
-It follows only those written by the account signed in to `gh` where Pi runs, the newest two hundred of a project, until
+It follows only those made while that command ran (give or take an hour, as clocks differ) and written by the account signed
+in to `gh` where Pi runs, the newest two hundred of a project, until
 they are merged or closed. One that can't be read for about two hours is followed no more.
 
 Who can write to a repository is what GitHub says, and it says so only to accounts that can write there too. In a repository

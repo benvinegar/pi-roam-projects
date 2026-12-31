@@ -42,12 +42,12 @@ import {
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
 import { outputsOnce, pullAddresses, watchedOnce } from "./src/pull-requests/address.ts";
-import { followed, MISSED_MAX, newsOf, newWords, type PullNow, told } from "./src/pull-requests/news.ts";
+import { followed, isOlder, MISSED_MAX, newsOf, newWords, type PullNow, told } from "./src/pull-requests/news.ts";
 import { nextAsked, readPulls, wordOfWriter } from "./src/pull-requests/pulls.ts";
 import { serveWatch } from "./src/pull-requests/watch.ts";
 import { sameFile, samePin } from "./src/shared/items.ts";
 import { projectIn } from "./src/shared/one-project.ts";
-import { oneLine } from "./src/shared/plain-text.ts";
+import { oneLine, withoutHidden } from "./src/shared/plain-text.ts";
 import { planned } from "./src/shared/plan.ts";
 
 /** How many threads' notes a project keeps, the newest: a long project's old ones go. */
@@ -88,6 +88,9 @@ const Views = projectsPlugin.thingValue(ProjectKind, "views", { version: 1, sche
 
 const StoredWatch = projectsPlugin.thingValue(ProjectKind, "watch", { version: 1, schema: Watch, empty: {} });
 
+/** When the command began that opened a followed pull request, by the address; none for those followed before 0.9.2. */
+const Since = projectsPlugin.thingValue(ProjectKind, "opened-since", { version: 1, schema: map(int()), empty: {} });
+
 /** How often reviews and comments woke a thread, by the pull request's address. */
 const Heard = projectsPlugin.thingValue(ProjectKind, "heard-words", { version: 1, schema: map(int()), empty: {} });
 
@@ -122,6 +125,7 @@ export default defineFacet((host) => {
 			Reacts,
 			StoredWatch,
 			Heard,
+			Since,
 			Places,
 			Views,
 		],
@@ -147,6 +151,7 @@ export default defineFacet((host) => {
 			const views = Views.at(self, thing);
 			const watch = StoredWatch.at(self, thing);
 			const heard = Heard.at(self, thing);
+			const began = Since.at(self, thing);
 			/** When a pull request was last asked for. */
 			const askedAt = (url: string) => pulls.value.value[url]?.at ?? 0;
 			/** Whether this look is one too many that found nothing of a followed pull request. */
@@ -240,13 +245,21 @@ export default defineFacet((host) => {
 						);
 					return null;
 				},
-				addPulls: async ({ conversation, pulls: added, opened }, ctx) => {
+				addPulls: async ({ conversation, pulls: added, opened, since }, ctx) => {
 					await change(
 						conversation,
 						(before) => ({ ...before, pulls: pullAddresses([...before.pulls, ...added]).slice(-PULLS_KEPT) }),
 						ctx,
 					);
-					if (opened === true) await watch.update((before) => followed(before, added, conversation), ctx);
+					if (opened !== true) return null;
+					const known = watchedOnce(watch.value.value);
+					const fresh = pullAddresses(added).filter((url) => known[url] === undefined);
+					if (since !== undefined && fresh.length > 0)
+						await began.update((before) => {
+							const watched = Object.entries(before).filter(([url]) => known[url] !== undefined);
+							return Object.fromEntries([...watched, ...fresh.map((url) => [url, since] as const)]);
+						}, ctx);
+					await watch.update((before) => followed(before, added, conversation), ctx);
 					return null;
 				},
 				remember: async ({ line }, ctx) => {
@@ -262,7 +275,8 @@ export default defineFacet((host) => {
 					await memory.update((before) => {
 						if (before.split(old).length !== 2)
 							throw invalid("args", "projects: `old` must occur exactly once in the memory");
-						const after = before.replace(old, () => text);
+						// The person reads the memory as it is kept.
+						const after = before.replace(old, () => withoutHidden(text));
 						if (after.length > MEMORY_MAX) throw invalid("args", MEMORY_FULL);
 						return after;
 					}, ctx);
@@ -301,8 +315,11 @@ export default defineFacet((host) => {
 					const over = all.filter((url) => isDone(pulls.value.value[url]?.is));
 					const open = all.filter((url) => !over.includes(url));
 					const now = await readPulls(nextAsked(open, askedAt));
-					for (const [url, { is, address = url }] of now)
-						if (isDone(is) || isMissed(url, is) || (address !== url && all.includes(address))) over.push(url);
+					for (const [url, pull] of now) {
+						const { is, address = url } = pull;
+						const again = address !== url && all.includes(address);
+						if (isDone(is) || isMissed(url, is) || again || isOlder(pull, began.value.value[url])) over.push(url);
+					}
 					if (over.length > 0 || written.some((url) => !all.includes(url))) {
 						for (const url of over) missed.delete(`${thing} ${url}`);
 						await watch.update(
