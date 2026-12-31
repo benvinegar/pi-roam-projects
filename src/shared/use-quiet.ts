@@ -4,6 +4,7 @@ import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { SubagentRow } from "@earendil-works/pi-roam/v1/sessions";
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useMemo, useState } from "react";
+import type { Notes } from "../../contract.ts";
 import { messages } from "../../messages.ts";
 import { type Clock, noteUnheard, seenIn } from "./quiet.ts";
 import type { Group, Thread } from "./threads.ts";
@@ -11,8 +12,8 @@ import type { Group, Thread } from "./threads.ts";
 /** How often the time is read while a thread works. */
 const EVERY_MS = 10_000;
 
-/** The time for the threads in `rows`, read again while one of them works. */
-export function useClock(session: SessionId, rows: readonly SubagentRow[]): Clock {
+/** The time for the threads in `rows`, with their `notes`, read again while one of them works. */
+export function useClock(session: SessionId, rows: readonly SubagentRow[], notes: Notes): Clock {
 	const [now, setNow] = useState(() => Date.now());
 	const works = rows.some(({ run, lastActivityAt }) => run.kind === "busy" || lastActivityAt === 0);
 	useEffect(() => noteUnheard(session, rows, Date.now()), [session, rows]);
@@ -28,7 +29,7 @@ export function useClock(session: SessionId, rows: readonly SubagentRow[]): Cloc
 			document.removeEventListener("visibilitychange", read);
 		};
 	}, [works]);
-	return useMemo(() => ({ now, seen: seenIn(session) }), [now, session]);
+	return useMemo(() => ({ now, seen: seenIn(session), notes }), [now, session, notes]);
 }
 
 const STANDS = {

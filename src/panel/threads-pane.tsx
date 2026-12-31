@@ -273,7 +273,7 @@ function ThreadList({
 	const held = project.kind === "ready" ? project.held : undefined;
 	const { notes, outputs, pulls } = held?.data ?? NOTHING;
 	const questions = waiting.get(session) ?? NO_QUESTIONS;
-	const clock = useClock(session, subagents.rows);
+	const clock = useClock(session, subagents.rows, notes);
 	const groups = useMemo(
 		() =>
 			threadGroups(

@@ -122,6 +122,25 @@ it("keeps what an agent writes on one line each: its note, its steps, a line of 
 	});
 });
 
+it("dates a thread's note by its steps too, and makes none for steps alone", async () => {
+	const session = ids.session("s1");
+	const where = await k.workspace(session);
+	const project = await k.thingIn(where);
+	await k.holding({ kind: "worker", session }, where, project, async (ref, ctx) => {
+		const [wrote, silent] = ["2", "3"] as ConversationKey[];
+		await ref.setPlan!({ conversation: silent!, steps: ["Cut it"] }, ctx);
+		await ref.setNote!({ conversation: wrote!, line: "Cutting" }, ctx);
+		const { at } = (await until(ref.notes!, (notes) => notes[wrote!] !== undefined, within("the note", ctx)))[
+			wrote!
+		]!;
+		await new Promise((done) => setTimeout(done, 5));
+		await ref.setPlan!({ conversation: wrote!, steps: ["Cut it", "Share it"], done: 1 }, ctx);
+		const after = await until(ref.notes!, (notes) => notes[wrote!]!.at > at, within("its new time", ctx));
+		assert.equal(after[wrote!]!.line, "Cutting");
+		assert.deepEqual(Object.keys(after), [wrote]);
+	});
+});
+
 it("keeps what it knows of a pull request while GitHub can't be read", async (t) => {
 	const bin = await mkdtemp(join(tmpdir(), "pi-projects-gh-"));
 	const path = process.env.PATH;
