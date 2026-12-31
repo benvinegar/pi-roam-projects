@@ -445,6 +445,51 @@ it("says how long a thread at work has been quiet, and stops it with one press",
 	assert.ok(JSON.stringify(left.entries).includes("half.txt"), "what it did is there");
 });
 
+it("counts what a thread writes from inside one long script as news of it", async () => {
+	const { world, browser } = await asking(
+		{
+			"Create the clips": {
+				asks: 'const note = tools.benv__projects__project__note; await note({ line: "Rendering", steps: ["Render", "Share"] }); await until("step"); await note({ done: 1 }); await until("go");',
+				after: [],
+			},
+			"Check narrow terminals": { asks: ask("Which width?"), after: [] },
+		},
+		{ held: 1 },
+	);
+	const quiet = "document.querySelector('[data-projects-quiet]')";
+	await browser.wait(`document.querySelector('[data-projects-group="working"]')?.textContent.includes("Rendering")`);
+	await pass(38);
+	await browser.wait(`${quiet}?.textContent.includes("quiet for 38 min")`);
+	// It ticks off a step half an hour in, by the clock of the server, which runs in this process.
+	const now = Date.now;
+	try {
+		Date.now = () => now() + 30 * 60_000;
+		await world.go("step");
+		await browser.wait(`${quiet} === null`);
+	} finally {
+		Date.now = now;
+	}
+	assert.equal(await browser.evaluate("document.querySelector('[data-projects-working-quiet]')"), null);
+	assert.match(
+		await browser.text('[data-projects-group="working"] [data-projects-thread]'),
+		/[78]m/,
+		"how long ago that was",
+	);
+	const at = await browser.evaluate<{ x: number; y: number }>(
+		"(() => { const r = document.querySelector('[data-projects-working] button').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; })()",
+	);
+	await browser.call("Input.dispatchMouseEvent", { type: "mouseMoved", ...at });
+	await browser.wait(
+		"document.querySelector('[data-projects-thread-card] [data-projects-stand]')?.textContent.includes('1 of 2 done')",
+	);
+	assert.doesNotMatch(await browser.text("[data-projects-thread-card]"), /quiet/);
+	// Nothing after that: quiet again, from then on.
+	await pass(5);
+	await browser.wait(`/quiet for 1[23] min/.test(${quiet}?.textContent)`);
+	await browser.wait("/quiet for 1[23] min/.test(document.querySelector('[data-projects-working]').textContent)");
+	await browser.wait("/quiet for 1[23] min/.test(document.querySelector('[data-projects-thread-card]').textContent)");
+});
+
 it("doesn't call a thread nobody heard of working for ever", async () => {
 	const { world, browser } = await asking({ "Create the clips": { asks: ask("Which size?"), after: [] } });
 	await world.unheard("Export review comments");

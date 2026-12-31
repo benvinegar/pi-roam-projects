@@ -44,7 +44,8 @@ need:
 | Resolved | Put away with **Resolve**; **Reopen** brings it back |
 
 A thread at work that did nothing for ten minutes says how long: "Working, quiet for 38 min". It may hang, or wait for a long
-build: each finished step counts as news, what a command prints meanwhile does not. **Stop** beside it ends its run, as Stop
+build: each finished step counts as news, and each time the thread updates its line or ticks off a step. What a command
+prints meanwhile does not. **Stop** beside it ends its run, as Stop
 in the thread does, without asking, and leaves its files as they are. The orchestrator hears of the stop, never of the quiet.
 A thread that said nothing at all since you first saw it says "No news since it started" after two minutes and stands under
 Idle: its start may have failed, or its news got lost. Open it to see.

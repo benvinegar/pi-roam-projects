@@ -82,7 +82,7 @@ export function ThreadRow({
 				{isNew ? (
 					<span aria-label={t("newActivity")} className={styles.newDot} data-projects-new-activity="" role="img" />
 				) : thread.quiet !== undefined ? null : (
-					<TimeAgo at={thread.at} className={styles.threadTime} />
+					<TimeAgo at={thread.active} className={styles.threadTime} />
 				)}
 				{line === undefined ? null : <span className={styles.threadLine}>{line}</span>}
 			</button>

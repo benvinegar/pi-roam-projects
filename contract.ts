@@ -40,7 +40,7 @@ export const NOTE_MAX = 160;
 /** The longest goal. It is in every request of the orchestrator and its threads. */
 export const GOAL_MAX = 4_000;
 
-/** Each thread's note by its conversation, and when it was written. */
+/** Each thread's note by its conversation, and when the thread last wrote it or its plan. */
 export const Notes = map(obj({ line: str({ max: NOTE_MAX }), at: int<EpochMs>({ min: 0 }) }));
 
 /** Each thread's note (see `Notes`). */

@@ -3,6 +3,13 @@
 A project is a session whose agent, the orchestrator, gives work to threads: agents of their own that you can read and
 write to.
 
+## Unreleased
+
+### Fixed
+
+- A thread that updates its line or ticks off a step while one long script runs no longer shows as quiet. Its own updates
+  count as news now, in the list, above the composer and on its card.
+
 ## [0.9.1]
 
 ### Fixed

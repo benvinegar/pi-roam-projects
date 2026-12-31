@@ -213,6 +213,12 @@ export default defineFacet((host) => {
 						if (next === undefined) throw invalid("args", "projects: give `steps` before `done`");
 						return Object.fromEntries([...Object.entries(others), [conversation, next]].slice(-NOTES_KEPT));
 					}, ctx);
+					// A step ticked off is news of the thread, as a new line is; its time stands with the line.
+					const at = Date.now() as EpochMs;
+					await notes.update((all) => {
+						const note = all[conversation];
+						return note === undefined ? all : { ...all, [conversation]: { ...note, at } };
+					}, ctx);
 					return null;
 				},
 				addFiles: async ({ files: added, conversation }, ctx) => {

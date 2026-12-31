@@ -10,6 +10,7 @@ import { useSessionSide, WorkingMark } from "@earendil-works/pi-roam/v1/web/tran
 import { type ComponentType, useCallback, useEffect, useState } from "react";
 import { ThreadsPane } from "../../contract.web.ts";
 import { messages } from "../../messages.ts";
+import { useProject } from "../shared/project-hold.ts";
 import { isUnheard, quietMinutes } from "../shared/quiet.ts";
 import { isWorking } from "../shared/threads.ts";
 import { useClock, useStand } from "../shared/use-quiet.ts";
@@ -18,6 +19,8 @@ import styles from "./thread-lines.module.css";
 import { ThreadLink } from "./thread-link.tsx";
 
 const OPEN = ["subagents"] as const;
+const READ = ["notes"] as const;
+const NO_NOTES = {};
 const NONE: readonly SubagentRow[] = [];
 
 /** How many show by name, and from which width of the line on more than one does. */
@@ -48,7 +51,8 @@ function InProject({ session, BuiltIn }: Props) {
 		return () => observer.disconnect();
 	}, []);
 	const rows = agent.kind === "ready" ? agent.held.data.subagents.rows : NONE;
-	const clock = useClock(session, rows);
+	const project = useProject(session, READ);
+	const clock = useClock(session, rows, project.kind === "ready" ? project.held.data.notes : NO_NOTES);
 	const { quietFor } = useStand();
 	const working = useLingering(rows.filter((row) => isWorking(row, clock)));
 	if (working.length === 0)

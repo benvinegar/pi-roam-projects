@@ -32,7 +32,7 @@ export function useThreadSource(
 	// Each taken as soon as it is there: Pi reports what a part reads and never uses, also one gone while it loads.
 	const { subagents, archivedSubagents } = agent.kind === "ready" ? agent.held.data : NO_THREADS;
 	const { notes, plans, outputs, pulls } = project.kind === "ready" ? project.held.data : NOTHING;
-	const clock = useClock(session, subagents.rows);
+	const clock = useClock(session, subagents.rows, notes);
 	if (agent.kind === "failed") return { instead: <ErrorLine text={agent.error} /> };
 	if (agent.kind === "unavailable") return { instead: <NotAvailable /> };
 	if (agent.kind === "loading" || project.kind === "loading" || !known)
@@ -111,7 +111,7 @@ function Standing({ thread }: { readonly thread: Thread }) {
 				) : (
 					<span className={styles.when}>
 						{plan === undefined && line === undefined ? `${t("lastActive")} ` : null}
-						<TimeAgo at={at} />
+						<TimeAgo at={thread.active} />
 					</span>
 				)}
 			</span>
