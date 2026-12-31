@@ -76,6 +76,8 @@ some() {
 	[ "$more" -gt 0 ] && more=" and $more more" || more=
 	printf '%s' "$(printf '%s\\n' "$1" | head -10 | paste -sd , - | sed 's/,/, /g')$more"
 }
+# The first of the files in $1 as words for a shell.
+words() { printf '%s\\n' "$1" | head -10 | sed "s/'/'\\\\\\\\''/g; s/.*/'&'/" | paste -sd ' ' -; }
 root=$(cd "$HOME/.pi-projects" 2>/dev/null && pwd -P) || no "not a worktree made here"
 cd -- "$1"
 cd "$(git rev-parse --show-toplevel)"
@@ -102,7 +104,10 @@ if [ -e "$own/index" ] && git diff --quiet; then
 	done
 	overlooked=$(GIT_INDEX_FILE="$index" git -c core.quotePath=false diff --name-only --diff-filter=d)
 	[ -z "$overlooked" ] ||
-		no "git was told to overlook changes in these files, which would be lost: $(some "$overlooked"). Commit them or keep them elsewhere and undo them here (git update-index --no-skip-worktree --no-assume-unchanged), then remove the worktree"
+		no "git was told to overlook changes in these files, which would be lost: $(some "$overlooked"). Make git see them again with both of these commands in the worktree's top folder, as one call undoes only one of the marks:
+git update-index --no-skip-worktree -- $(words "$overlooked")
+git update-index --no-assume-unchanged -- $(words "$overlooked")
+Then commit them, or keep them elsewhere and undo them, and remove the worktree"
 fi
 if git rev-parse -q --verify HEAD >/dev/null; then
 	alone=$(git rev-list --count HEAD --not --branches --tags --remotes)
