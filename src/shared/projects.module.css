@@ -452,31 +452,6 @@
 	display: none;
 }
 
-/* A view the reader hasn't opened: the artifact's picture over the offer to open it. */
-.viewClosed {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	min-block-size: 0;
-}
-
-.viewPicture {
-	display: flex;
-	flex: 1;
-	min-block-size: 0;
-	pointer-events: none;
-}
-
-.viewOffer {
-	display: flex;
-	flex: none;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--semantic-dimension-space-gap-medium);
-	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
-	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
-}
-
 .artifactFoot {
 	display: flex;
 	gap: var(--semantic-dimension-space-gap-x-small);
