@@ -1,61 +1,95 @@
 # Projects for Pi Roam
 
-**Talk to one agent. It runs the others.**
+Adds projects to [Pi Roam](https://pi.dev/roam): one place for work that takes longer than a single session.
 
-![A project: on the left the chat with its agent, on the right the panel with its threads. One waits for a decision, one is ready for review with a pull request, three are working.](docs/images/hero.png)
+A project has its own instructions, memory, files and pull requests. You send it work as it comes up. Its agent answers, or starts a thread to do it, and every thread starts with the same context.
 
-Tell it what has to happen. It splits the work into threads that run at the same time, and the ones that touch code get a git worktree of their own. The panel shows where each of them stands. Open one and talk to it directly, or leave it alone until it has a question.
+If you've used [projects in Claude Code](https://code.claude.com/docs/en/claude-projects), this is the same idea for Pi Roam.
+
+![A project in Pi Roam: the chat on the left, and on the right a panel with its threads, one of them waiting for an answer and one ready for review.](docs/images/hero.png)
+
+*Chat with the project's agent on the left. Its threads and artifacts are on the right.*
 
 ## Install
 
-In Pi Roam, open **Coding**, press the gear at the bottom of the sidebar and choose **Plugins** under **This Pi**. Press **Add plugin** and enter:
+In Pi Roam, open **Coding**, press the gear at the bottom of the sidebar and choose **Plugins**. Press **Add plugin**, enter this, then **Look up** and **Install**:
 
 ```text
 git:github.com/benvinegar/pi-roam-projects
 ```
 
-Or, for released versions only:
+You need Pi Roam 1.12 or newer, and `git` and `npm` on the machine it runs on. Pull requests also need [`gh`](https://cli.github.com), signed in.
 
-```text
-npm:@benvinegar/pi-roam-projects
+It's on npm too, as `npm:@benvinegar/pi-roam-projects`, but the Mac app can't install from npm yet.
+
+## Use
+
+Press **+** next to **Projects** in the sidebar, name the project and pick a folder. Then tell it what you need:
+
+> Checkout fails when a cart has a coupon but no address. Find out why and fix it. Also, move our tests from Jest to Vitest.
+
+Make a project for something you'll come back to: a service you look after, a migration, a release. For a single task, a normal session is enough.
+
+To turn a session into a project, open **Project** from its **+** menu.
+
+## What's in a project
+
+### Context
+
+![The Context tab: the project's instructions, its memory, pinned files, and everything else added to it.](docs/images/context.png)
+
+*Instructions come from you, memory from the agents.*
+
+Write instructions once and every agent in the project gets them. Agents add what they learn to the project's memory, which you can edit. Pin the files they should read first.
+
+### Threads
+
+Each thread works on one thing, in its own conversation. You can open it and reply. If it has a question, the project gets an amber dot in the sidebar.
+
+![Four threads in the chat, listed on a card: one is waiting for an answer and three are working, each with a line on how far it is.](docs/images/card.png)
+
+*Point at the threads in the chat to see how each is doing.*
+
+Threads that change code are told to use their own git worktree, in `~/.pi-projects`.
+
+### Pull requests
+
+Pull requests show up under the thread that opened them. If checks fail, there's a conflict, or someone with write access leaves a review, that thread picks it up again. Merging is up to you.
+
+### Artifacts
+
+Documents, widgets and boards made in the project are listed in the panel. Any of them can have its own tab, like a release dashboard.
+
+![A release dashboard in its own tab: nine days left, the steps done for each piece of work, and a battery chart.](docs/images/dashboard.png)
+
+*A widget the agent made, pinned as a tab called Progress.*
+
+### Machines
+
+Threads run on the project's machine. Tick others to use those too.
+
+![The Machines tab with two machines ticked, beside a list of threads that shows which ones run on the second machine.](docs/images/machines.png)
+
+*Threads on another machine show its name.*
+
+## Before you use it
+
+Threads run commands as you, and can reach whatever you can. Worktrees and the machine list keep work tidy. They aren't a sandbox. Several threads at once also use more tokens than one.
+
+## Problems
+
+- `npm isn't available to this Pi`: install from the `git:` address instead.
+- `installing its dependencies failed`: `npm` is probably missing. Install Node.js and restart Pi.
+- Anything else: [open an issue](https://github.com/benvinegar/pi-roam-projects/issues). Security problems go [here](https://github.com/benvinegar/pi-roam-projects/security/advisories/new).
+
+## Development
+
+```sh
+npm install --ignore-scripts
+npm run check
+npm test
 ```
 
-The npm line doesn't work in the Mac app yet, nor in a Pi from the pi.dev install script: "npm isn't available to this Pi". Use the first line there.
-
-Then press **+** next to Projects in the sidebar.
-
-You need Pi Roam 1.12 or newer, and `git` and `npm` on the machine it runs on. Pi's installer doesn't bring npm. Without it, all you see is "installing its dependencies failed". For pull requests you also need [`gh`](https://cli.github.com).
-
-## Keep typing
-
-![The line for four threads and the card it opens: one is waiting on you, three are working, each with a sentence on where it stands.](docs/images/card.png)
-
-The agent you talk to never sits waiting for a thread. When it tries, the plugin refuses the call. So if you think of something else halfway through, just say it. That usually becomes a thread too.
-
-Threads started together take up one line in the chat. Point at it to see how each is doing.
-
-## It asks when it's your call
-
-![In the list of threads, one asks whether to ship a search index that makes the app 18 MB larger, with two answers to choose from.](docs/images/question.png)
-
-A question puts an amber dot on the project and moves the thread to the top of the list, where you answer it. Failed checks and merge conflicts don't come to you first. They go back to the thread that opened the pull request, and it carries on from there. So does a maintainer's review, in repositories you can write to.
-
-## Use the other computer too
-
-![Threads marked with the machine they run on, and the list of machines threads may use.](docs/images/machines.png)
-
-Tick the machines threads may run on. Any machine you've added to Pi will do. If one has [Boxery](https://github.com/modem-dev/boxery), tick the box below it and threads do their builds and tests in a VM. The agents themselves stay in your Pi, so leave it running.
-
-## Ask for a dashboard
-
-![A release dashboard in a tab of its own: nine days left, the steps done for each piece of work, and a battery chart.](docs/images/dashboard.png)
-
-Or a checklist, or a map. Pi makes it in the project and gives it a tab beside the threads.
-
-## The rest
-
-Shared memory, pinned files, limits and the tools agents get are in the [reference](docs/reference.md). What changed is in the [changelog](CHANGELOG.md).
-
-The screenshots show the real plugin with a made-up app and scripted agents. [`demo/`](demo/README.md) takes them again.
+Needs Node 26.15.1 or newer. The [reference](docs/reference.md) has the details, and the [changelog](CHANGELOG.md) has what's new.
 
 [MIT](LICENSE)
