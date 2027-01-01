@@ -376,10 +376,11 @@ it("plays the project", { timeout: 600_000 }, async () => {
 			const { y } = await boxOf(tab === "threads" ? 14 : 4, from);
 			return capture({ x, y, width, height: 432 });
 		};
-		await write("machines", [
-			await half("threads", '[data-projects-group="ready"]'),
-			await half("machines", "[data-projects-tabs]"),
-		]);
+		await write(
+			"machines",
+			[await half("threads", '[data-projects-group="ready"]'), await half("machines", "[data-projects-tabs]")],
+			2200,
+		);
 		await toTab("threads");
 		await s.size(WINDOW);
 		await say(scene.ASK.dashboard);
@@ -408,16 +409,16 @@ it("plays the project", { timeout: 600_000 }, async () => {
 				width: WINDOW.width - PANEL - SIDEBAR - 4,
 				height: next.y + next.height - from.y,
 			},
-			1500,
+			1650,
 		);
 		await point();
 		// The panel alone, wide enough to read in a page of text.
 		await s.size(WIDE);
 		await browser.drag("[data-pane-divider]", WIDE.width - 660, 300);
 		await pause(1200);
-		const inPanel = async (name: string, height: number) => {
+		const inPanel = async (name: string, height: number, wide?: number) => {
 			const { x, y, width } = await boxOf(0, `${panel}, [data-projects-thread-view]`);
-			await shot(name, { x: x + 2, y, width: width - 2, height });
+			await shot(name, { x: x + 2, y, width: width - 2, height }, wide);
 		};
 		// Asked and answered in the list, between the panel's tabs and the threads that go on.
 		await fromTheStart();
@@ -426,10 +427,10 @@ it("plays the project", { timeout: 600_000 }, async () => {
 		await inPanel("checks", 664);
 		await back();
 		await toTab("context");
-		await inPanel("context", 680);
+		await inPanel("context", 680, 2100);
 		await toTab("view");
 		await pause(1500);
-		await inPanel("dashboard", 412);
+		await inPanel("dashboard", 412, 2100);
 		assert.deepEqual(server.errors, []);
 	} catch (error) {
 		const last = join(tmpdir(), "waymark-failed.png");
