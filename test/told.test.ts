@@ -2,6 +2,8 @@
 // each change since, and everything in the section again once the conversation starts anew. On a real worker with a
 // scripted model.
 import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { BACKGROUND_CONTEXT as context, idOf, ThingsList, until, Workspace } from "@earendil-works/pi-roam/v1";
 import { Machines } from "@earendil-works/pi-roam/v1/environments";
@@ -332,4 +334,37 @@ it("tells news in the order it came, also between a request that failed and the 
 		assert.match(parts.slice(3).join("\n"), /42$/);
 		assert.equal(parts.filter((part) => part.startsWith("That was from Projects")).length, 1);
 	}
+});
+
+it("tells what a newer version says of how to work in a project, and keeps the section", async () => {
+	const first = await ask();
+	const file = join(copy.dir, "src/agents/prompt.ts");
+	const code = await readFile(file, "utf8");
+	const line = "- Stay free to talk.";
+	assert.ok(code.includes(line));
+	/** Another version of this plugin, whose prompt says `words` in that place. */
+	const version = async (words: string) => {
+		await writeFile(file, code.replace(line, words));
+		await until(t.plugins, ({ dirty }) => dirty.length > 0, within("the edit", context));
+		await t.apply(context);
+		await h.restart(context);
+	};
+	await version("- Stay free to sing.");
+	const second = await ask();
+	assert.equal(second.section, first.section, "what the provider has stored holds");
+	assert.equal(second.told.length, 1);
+	assert.match(second.told[0]!, /Projects was updated[^|]*- Stay free to sing\./);
+	assert.doesNotMatch(second.told[0]!, /works on no machine|It is empty so far|never with|Titles/, "only what is new");
+	assert.deepEqual(await ask(), second, "once");
+	await version("- Stay free to dance.");
+	const third = await ask();
+	assert.equal(third.section, first.section);
+	assert.equal(third.told.length, 2);
+	assert.match(third.told[1]!, /Stay free to dance/);
+	assert.doesNotMatch(third.told[1]!, /sing/);
+	// Where the conversation starts anew, so does the section.
+	await (await main()).reset("Go on.", context);
+	const after = await ask();
+	assert.match(after.section, /Stay free to dance/);
+	assert.deepEqual(after.told, []);
 });

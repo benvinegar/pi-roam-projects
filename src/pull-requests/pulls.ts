@@ -10,7 +10,7 @@ import { isOpen, type PullNow } from "./news.ts";
 /** Where `gh` may be: an app started from the desktop has none of the shell's PATH. */
 const PLACES = ["gh", "/opt/homebrew/bin/gh", "/usr/local/bin/gh", "/home/linuxbrew/.linuxbrew/bin/gh"];
 
-const FIELDS = "url,createdAt,state,isDraft,title,statusCheckRollup,headRefOid,mergeable,author";
+const FIELDS = "url,createdAt,closedAt,state,isDraft,title,statusCheckRollup,headRefOid,mergeable,author";
 const TIMEOUT_MS = 15_000;
 
 /** Who may be able to write to a repository, as GitHub says how someone belongs to it; some of them only read it. */
@@ -28,6 +28,7 @@ const TITLE_MAX = 300;
 type Answer = {
 	readonly url?: unknown;
 	readonly createdAt?: unknown;
+	readonly closedAt?: unknown;
 	readonly state?: unknown;
 	readonly isDraft?: unknown;
 	readonly title?: unknown;
@@ -77,6 +78,7 @@ export function nextAsked(urls: readonly string[], at: (url: string) => number):
 
 const UNKNOWN: PullNow = {
 	made: undefined,
+	closed: undefined,
 	address: undefined,
 	is: { state: "unknown", checks: "none", title: "" },
 	head: "",
@@ -110,6 +112,7 @@ export function pullNow(text: string, reader: string): PullNow {
 	};
 	return {
 		made: typeof answer.createdAt === "string" ? answer.createdAt : undefined,
+		closed: typeof answer.closedAt === "string" ? answer.closedAt : undefined,
 		address: typeof answer.url === "string" ? pullAddress(answer.url) : undefined,
 		is,
 		head: typeof headRefOid === "string" ? headRefOid : "",

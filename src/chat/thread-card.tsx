@@ -19,8 +19,8 @@ import { useWaiting } from "../shared/waiting.ts";
 import styles from "./thread-lines.module.css";
 
 const AGENT_READ = ["subagents", "archivedSubagents"] as const;
-const READ = ["notes", "plans", "outputs", "pulls"] as const;
-const NOTHING = { notes: {}, plans: {}, outputs: {}, pulls: {} };
+const READ = ["notes", "plans", "outputs", "pulls", "settled"] as const;
+const NOTHING = { notes: {}, plans: {}, outputs: {}, pulls: {}, settled: {} };
 const NO_THREADS = { subagents: { rows: [] }, archivedSubagents: { rows: [] } };
 const NO_QUESTIONS: ReadonlyMap<string, string> = new Map();
 
@@ -33,7 +33,7 @@ export function useThreadSource(
 	const { waiting, known } = useWaiting();
 	// Each taken as soon as it is there: Pi reports what a part reads and never uses, also one gone while it loads.
 	const { subagents, archivedSubagents } = agent.kind === "ready" ? agent.held.data : NO_THREADS;
-	const { notes, plans, outputs, pulls } = project.kind === "ready" ? project.held.data : NOTHING;
+	const { notes, plans, outputs, pulls, settled } = project.kind === "ready" ? project.held.data : NOTHING;
 	const clock = useClock(session, subagents.rows, notes);
 	if (agent.kind === "failed") return { instead: <ErrorLine text={agent.error} /> };
 	if (agent.kind === "unavailable") return { instead: <NotAvailable /> };
@@ -48,6 +48,7 @@ export function useThreadSource(
 			plans,
 			outputs,
 			pulls,
+			settled,
 			questions,
 			clock,
 		},

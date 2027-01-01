@@ -20,15 +20,23 @@ import {
 export const HEAD =
 	"The project changed since you were last told. This is only for you to know and asks for no answer.";
 
-/** The text that brings an agent from `before` to `now`; none when nothing it is told of changed. */
+/** What stands above `words`. */
+const WORDS =
+	"Projects was updated, and how you work in this project with it. This holds now, in place of what your own section on the project says of the same:";
+
+/**
+ * The text that brings an agent from `before` to `now`; none when nothing it is told of changed. `words` are what a newer
+ * version of this plugin says of how to work in a project.
+ */
 export function changesText(
 	role: Role,
 	before: ProjectContext,
 	now: ProjectContext,
 	names: ToolNames,
-	also: readonly string[] = [],
+	words: readonly string[] = [],
 ): string | undefined {
 	const parts = [
+		words.length === 0 ? undefined : [WORDS, ...words].join("\n"),
 		instructionsChange(before.instructions.trim(), now.instructions.trim()),
 		memoryChange(before.memory, now.memory),
 		...(role === "orchestrator"
@@ -36,7 +44,6 @@ export function changesText(
 			: [vmChange(before.vm, now.vm)]),
 		...pinsChange(before.pins, now.pins),
 		...filesChange(before, now),
-		...also,
 	].filter((part) => part !== undefined);
 	return parts.length === 0 ? undefined : [HEAD, ...parts].join("\n\n");
 }

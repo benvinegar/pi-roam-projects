@@ -26,6 +26,10 @@ write to.
 
 ### Fixed
 
+- **Ready for review holds only what you have to look at or decide.** Threads stayed there after every finished run, also
+  when the orchestrator had dealt with the result. Now it says where a thread stands when it reports, and takes it off the
+  list when there is nothing for you. A thread also leaves it by itself when it gets new work, and when its last open pull
+  request is merged or closed. Questions, failures and threads at work show as before.
 - A thread that updates its line or ticks off a step while one long script runs no longer shows as quiet. Its own updates
   count as news now, in the list, above the composer and on its card.
 - A thread's worktree is kept, and the thread told why, also while it holds commits that are on no branch, tag or remote, or

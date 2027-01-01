@@ -38,12 +38,17 @@ need:
 | Group | Meaning |
 | --- | --- |
 | Waiting on you | It asked a question |
-| Ready for review | It says so, or it rests with an open pull request |
+| Ready for review | There is something for you to look at or decide: it or the orchestrator says so, or it rests with an open pull request |
 | Failed | Its run ended in an error |
 | Working | At work now |
-| On hold | Waiting for another thread or something outside |
+| On hold | Waiting for other work or something outside |
 | Idle | Done or stopped, with nothing for you |
 | Resolved | Put away with **Resolve**; **Reopen** brings it back |
+
+What was said of a thread holds until it gets new work, or until its last open pull request is merged or closed. When a
+thread reports, the orchestrator is told to resolve it or to say where it stands. Once it says that there is nothing for
+you, an open pull request alone doesn't bring the thread back: that takes the thread's own word, or news of the pull
+request. A question, a failure and work under way always show.
 
 **Resolve** stands on every thread under Ready for review. For any other, right-click it or press its **⋯**, which shows
 when you point at the row or reach it with the keyboard, and always on a touch screen. The menu has what fits the thread now:
@@ -216,7 +221,10 @@ page. Documents and boards show at once.
 ## What agents are told
 
 The orchestrator is told to give work to threads and stay free to talk. Calls that would make it wait for a thread are
-refused. Before the report of a run it didn't start, it is told who or what did. Threads are told to keep their line in the list current, and to ask you when only you can decide.
+refused. Before the report of a run it didn't start, it is told who or what did. Ahead of every report one line says where
+the thread stands in your list, and to settle it: to resolve it, or to say that it waits, that you should look, or that
+there is nothing for you. Threads are told to keep their line in the list current, and to ask you when only you can
+decide.
 
 Every agent starts with the project as it stands: your instructions, the whole shared memory, pins and files, each file
 with the name of its machine, and, for the orchestrator, the machines with how many open threads each has and which models threads
@@ -225,7 +233,8 @@ stays as it is, because a provider's prompt cache holds only what comes before t
 each agent is told just that with its next request, ahead of the message or the tool's result it is about to answer. Such
 news begins with a mark that only the agent's own prompt names, so other text it reads doesn't pass for it. Several
 changes while it rests are told at once, and nobody is woken for them. The conversation doesn't show this. After a
-compaction or a handoff an agent starts with the whole project again.
+compaction or a handoff an agent starts with the whole project again. An update of Projects that says otherwise how to work
+in a project is told the same way, only with what is new.
 
 The exact words are in [`src/agents/prompt.ts`](../src/agents/prompt.ts) and
 [`src/agents/changes.ts`](../src/agents/changes.ts). The interface texts in [`messages.ts`](../messages.ts) are localized,
@@ -238,6 +247,7 @@ They exist only in a project's session, in the namespace `benv__projects__projec
 | Tool | What it does |
 | --- | --- |
 | `note({ line?, status?, pull_request?, steps?, done? })` | Sets the calling thread's line, its steps and how many are done. `{ done: 2 }` alone ticks one off |
+| `note({ thread, status, line? })` | The orchestrator says where a thread stands: `ready`, `waiting` or `idle` |
 | `add_files({ paths })` | Puts files into Context |
 | `show_artifact({ artifact })` | Shows an artifact in a custom view |
 | `remember({ line })` | Adds a line to the shared memory |
