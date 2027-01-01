@@ -172,7 +172,8 @@ changes while it rests are told at once, and nobody is woken for them. The conve
 compaction or a handoff an agent starts with the whole project again.
 
 The exact words are in [`src/agents/prompt.ts`](../src/agents/prompt.ts) and
-[`src/agents/changes.ts`](../src/agents/changes.ts).
+[`src/agents/changes.ts`](../src/agents/changes.ts). The interface texts in [`messages.ts`](../messages.ts) are
+localized, in English and German (`de`); the prompts and tool descriptions stay English.
 
 ## Tools for agents
 
