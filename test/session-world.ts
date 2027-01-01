@@ -9,6 +9,7 @@ import {
 	BACKGROUND_CONTEXT as context,
 	idOf,
 	type KindName,
+	MyMarks,
 	PI_WORKSPACE,
 	type PiRoamPrincipal,
 	Request,
@@ -38,7 +39,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import type { ConversationView, EntryRecord } from "@earendil-works/pi-roam/v1/web";
 import type { Message } from "@earendil-works/pi-roam/v1/worker";
-import { HeardEntry, type ProjectId, ProjectKind } from "../contract.ts";
+import { HeardEntry, Listed, type ProjectId, ProjectKind } from "../contract.ts";
 import { MODELS, modelsByTask, REQUESTS } from "./models-by-task.ts";
 import { pluginCopy } from "./plugin-copy.ts";
 
@@ -66,8 +67,9 @@ export async function openWorld(
 	const copy = await pluginCopy();
 	let t: TestServer = await open([copy.dir, await modelsByTask(join(base, "models"))]);
 	const person: PagePerson = await machineOwner(t, context);
-	const as = async <T>(fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>): Promise<T> =>
-		(await t.client(person, context)).root(fn, context);
+	const asPerson = async <T>(who: PagePerson, fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>): Promise<T> =>
+		(await t.client(who, context)).root(fn, context);
+	const as = <T>(fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>): Promise<T> => asPerson(person, fn);
 	const asServer = <T>(fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>): Promise<T> => t.host.root(fn, context);
 
 	let pi: WorkspaceId;
@@ -165,6 +167,11 @@ ${body}`,
 			as(async (ctx) => {
 				const here = await ctx.get(Workspace, { workspace });
 				return (await here.makeThing!({ kind: ProjectKind.name, name: "Films", input: {} }, ctx)).thing;
+			}),
+		/** Lists the session under Projects for the person. */
+		list: (who = person) =>
+			asPerson(who, async (ctx) => {
+				await (await ctx.get(MyMarks, {})).set({ workspace, row: workspace, mark: Listed.name, value: true }, ctx);
 			}),
 		/** The session's project. */
 		project: async (ctx: Ctx<PiRoamPrincipal>) => {

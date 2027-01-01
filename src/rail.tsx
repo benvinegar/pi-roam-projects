@@ -209,7 +209,8 @@ export function NewProjectForm({ root, close }: { readonly root: WorkspaceId; re
 			return made.current;
 		});
 		if (result.kind !== "done" || !shown.current) return;
-		links.open({ kind: "workspace", workspace: result.value });
+		// The form also opens from other plugins' pages, which may be another app's.
+		links.open({ kind: "workspace", workspace: result.value }, { kind: "app", app: CodingApp });
 		close();
 	};
 	return (

@@ -3,6 +3,13 @@
 A project is a session whose agent, the orchestrator, gives work to threads: agents of their own that you can read and
 write to.
 
+## [Unreleased]
+
+### Added
+
+- Other plugins can show your projects on their pages, live, with their threads, pull requests and artifacts, and start a
+  new one. They get only what you may see. [For other plugins](docs/for-plugins.md) says how.
+
 ## [0.10.0]
 
 ### Added

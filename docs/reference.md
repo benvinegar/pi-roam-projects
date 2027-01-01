@@ -12,6 +12,7 @@ session's subagents. This is separate from Pi's own projects, which are folders 
 - [Custom views](#custom-views)
 - [What agents are told](#what-agents-are-told)
 - [Tools for agents](#tools-for-agents)
+- [For other plugins](for-plugins.md)
 - [Known limits](#known-limits)
 - [Develop](#develop)
 

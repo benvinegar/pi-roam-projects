@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "acme.overview",
+	"version": "0.1.0",
+	"title": "Overview",
+	"description": "What `docs/for-plugins.md` shows: a page of another plugin with the person's projects on it."
+}

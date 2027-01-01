@@ -20,6 +20,7 @@
 		"plugin.json",
 		"README.md",
 		"CHANGELOG.md",
+		"docs/for-plugins.md",
 		"docs/reference.md"
 	],
 	"exports": {
