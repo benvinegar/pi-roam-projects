@@ -177,6 +177,43 @@ it("dates a thread's note by its steps too, and makes none for steps alone", asy
 	});
 });
 
+it("keeps where the orchestrator says a thread stands until it gets new work, says so itself or has news", async () => {
+	const session = ids.session("s1");
+	const where = await k.workspace(session);
+	const project = await k.thingIn(where);
+	await k.holding({ kind: "worker", session }, where, project, async (ref, ctx) => {
+		const conversation = "2" as ConversationKey;
+		const url = "https://github.com/acme/films/pull/7";
+		const stands = async (status: string | undefined, settled: boolean, what: string) => {
+			await until(ref.outputs!, (all) => all[conversation]?.status === status, within(`${what}: ${status}`, ctx));
+			await until(
+				ref.settled!,
+				(all) => (all[conversation] !== undefined) === settled,
+				within(`${what}: settled ${settled}`, ctx),
+			);
+		};
+		await ref.setNote!({ conversation, line: "Look at it", status: "ready" }, ctx);
+		await ref.addPulls!({ conversation, pulls: [url] }, ctx);
+		await ref.setStanding!({ conversation, status: "idle" }, ctx);
+		await stands(undefined, true, "the orchestrator dealt with it");
+		assert.equal((await until(ref.notes!, () => true, ctx))[conversation]?.line, "Look at it");
+		await ref.workBegan!({ conversation }, ctx);
+		await ref.setNote!({ conversation, line: "More of it" }, ctx);
+		await stands(undefined, true, "work alone doesn't bring it back");
+		await ref.setNote!({ conversation, line: "Look again", status: "ready" }, ctx);
+		await stands("ready", false, "the thread says so");
+		await ref.workBegan!({ conversation }, ctx);
+		await stands(undefined, false, "new work");
+		await ref.setStanding!({ conversation, status: "waiting", line: "Waits for the other one" }, ctx);
+		await stands("waiting", false, "on hold");
+		assert.equal((await until(ref.notes!, () => true, ctx))[conversation]?.line, "Waits for the other one");
+		await ref.setStanding!({ conversation, status: "idle" }, ctx);
+		await ref.newsTold!({ news: { url, conversation, kind: "failed", mark: "abc", by: "", wake: 1 } }, ctx);
+		await stands(undefined, false, "its pull request has news");
+		assert.deepEqual((await until(ref.outputs!, () => true, ctx))[conversation]?.pulls, [url]);
+	});
+});
+
 it("keeps what it knows of a pull request while GitHub can't be read", async (t) => {
 	const bin = await mkdtemp(join(tmpdir(), "pi-projects-gh-"));
 	const path = process.env.PATH;

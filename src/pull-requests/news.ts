@@ -38,6 +38,8 @@ export function isOlder({ made }: PullNow, since: number | undefined): boolean {
 export type PullNow = {
 	/** When it was made, as GitHub writes a time. */
 	readonly made: string | undefined;
+	/** When it was merged or closed. */
+	readonly closed: string | undefined;
 	/** Its address as GitHub has it: another than asked for once its repository was renamed. */
 	readonly address: string | undefined;
 	readonly is: PullState;

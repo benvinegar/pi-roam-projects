@@ -7,6 +7,9 @@
 // That is also cheaper where Pi can send a changed section in place (Anthropic's newest models): it would
 // send all of it again.
 //
+// So does a newer version of this plugin, which may say otherwise how to work in a project: an agent keeps the section it
+// has and is told the lines that are new, and where machines are ticked now if it knows the old place (`knowsOldPlace`).
+//
 // The section is written anew where the conversation starts anew: at its first request, and after a compaction or a
 // handoff, when the provider has to read it all again anyway. It then has everything, and the news that a compaction kept
 // is taken out, as it is older than what now stands above it.
@@ -32,7 +35,7 @@ import { projectsPlugin } from "../../plugin.ts";
 import { changesText } from "./changes.ts";
 import { type ModelsNow, SAME } from "./models.ts";
 import { MACHINES_AT, MACHINES_WERE_AT } from "./places.ts";
-import { newsMark, type ProjectContext, type Role, type ToolNames } from "./prompt.ts";
+import { EMPTY_MEMORY, newsMark, type ProjectContext, placesWords, type Role, type ToolNames } from "./prompt.ts";
 
 /** The section's key in the system prompt. */
 export const PROJECT_SECTION = "project";
@@ -45,6 +48,10 @@ type Told = {
 	/** The section it has, and what in it never changes with the project: another version of this plugin may say other. */
 	section: string;
 	fixed: string;
+	/** Whose section it is: a branch of the orchestrator's conversation is a thread. None as an earlier version kept it. */
+	role?: Role;
+	/** How it works in the project, where a newer version said so otherwise than the section, as it was told since. */
+	words?: string[];
 	/** What its news begins with (`newsMark`), as the section says. */
 	mark: string;
 	/** How the project stood when it was last told. */
@@ -95,20 +102,18 @@ export async function toldSection(
 		const view = await conversation.context(context);
 		const { told } = (await harness.durable.snapshot(ToldDoc, conversationId, context)) ?? {};
 		const fixed = (mark: string) => hash(write(NOTHING, mark));
-		// Where machines are ticked moved once: an agent that was told the old place keeps its section, and hears of it.
-		const moved =
-			told !== undefined &&
-			told.fixed === hash(write(NOTHING, told.mark).replaceAll(MACHINES_AT, MACHINES_WERE_AT)) &&
-			told.fixed !== fixed(told.mark);
-		if (
-			has !== undefined &&
-			told !== undefined &&
-			(moved || told.fixed === fixed(told.mark)) &&
-			holds(told, has, view)
-		) {
-			// With machines ticked its section says nothing of where.
-			const also = moved && [told.project, project].every(({ places }) => places.length === 0) ? [MOVED] : [];
-			const text = changesText(role, contextOf(told.project), project, names, also);
+		if (has !== undefined && told !== undefined && (told.role ?? roleIn(has)) === role && holds(told, has, view)) {
+			const is = fixed(told.mark);
+			const fresh = [
+				...(is === told.fixed ? [] : newWords(write(NOTHING, told.mark), [has, ...(told.words ?? [])])),
+				// With machines ticked nothing said of where holds, and it hears of it anew once none is.
+				...([told.project, project].every(({ places }) => places.length === 0) &&
+				knowsOldPlace(has, told.mark, view)
+					? [MOVED]
+					: []),
+			];
+			const words = [...(told.words ?? []), ...fresh];
+			const text = changesText(role, contextOf(told.project), project, names, fresh);
 			// The run answers this one: a user's message or a tool's result.
 			const at = view.contributions.findLastIndex((messages) => messages.some(({ role }) => role !== "system"));
 			const newest = view.entries[at];
@@ -122,7 +127,7 @@ export async function toldSection(
 					});
 					(await tx.doc(ToldDoc, conversationId)).told = {
 						...told,
-						fixed: fixed(told.mark),
+						...(is === told.fixed ? {} : { fixed: is, words }),
 						project: kept(project),
 						last: id,
 					};
@@ -147,6 +152,7 @@ export async function toldSection(
 			(await tx.doc(ToldDoc, conversationId)).told = {
 				section: hash(section),
 				fixed: fixed(mark),
+				role,
 				mark,
 				project: kept(project),
 			};
@@ -161,6 +167,21 @@ export async function toldSection(
 }
 
 const MOVED = `The person ticks the machines of threads in ${MACHINES_AT} now. There is no Machines tab any more.`;
+
+/** Whether the last an agent read of where machines are ticked, its section or its news, is where they were before. */
+function knowsOldPlace(has: string, mark: string, view: ContextView): boolean {
+	const heard = has + JSON.stringify(newsIn(view, mark).map(({ messages }) => messages));
+	return heard.lastIndexOf(MACHINES_WERE_AT) > heard.lastIndexOf(MACHINES_AT);
+}
+
+/** Whose section `text` is, as versions before `Told.role` wrote it. */
+const roleIn = (text: string): Role => (text.includes("and you are its orchestrator.") ? "orchestrator" : "thread");
+
+/** What a newer version says of how to work in a project that `known`, what the agent was told, doesn't. */
+function newWords(now: string, known: readonly string[]): string[] {
+	const has = new Set([...known.flatMap((text) => text.split("\n")), EMPTY_MEMORY, ...placesWords(NOTHING)]);
+	return now.split("\n").filter((line) => !has.has(line));
+}
 
 /** An entry that only edits others has no words. Left out, Pi 1.12 can't send the entry on to a page that follows along. */
 const NO_WORDS: Message[] = [];

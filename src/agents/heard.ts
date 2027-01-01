@@ -4,6 +4,7 @@
 import { inputAuthor, saidParts } from "@earendil-works/pi-roam/v1/harness";
 import type { EntryRecord } from "@earendil-works/pi-roam/v1/worker";
 import { oneLine, quoted } from "../shared/plain-text.ts";
+import type { Standing } from "../shared/standing.ts";
 
 /** The longest quote of one message: what people say, what they were asked, and anything else. */
 const PERSON_MAX = 4_000;
@@ -57,6 +58,25 @@ export function heardIn(entries: readonly EntryRecord[], questions: Readonly<Rec
 		}
 	}
 	return { orchestrator, said };
+}
+
+const STANDS = {
+	ready: 'says it is ready, so it stands under "Ready for review"',
+	waiting: "says it waits for something",
+	pull: 'has an open pull request, which alone puts it under "Ready for review"',
+	nothing: "says nothing of where it stands",
+} as const satisfies Record<Standing, string>;
+
+/** Reminds the orchestrator, ahead of a thread's report, to settle where the thread stands. */
+export function settleWords(name: string, standing: Standing): string {
+	return `Thread ${quote(name)} reports next. It ${STANDS[standing]}. Settle it before you end your turn.`;
+}
+
+/** Whether `entry` gives a thread work: a word of the orchestrator, a person or the project, not another thread's. */
+export function givesWork(entry: EntryRecord): boolean {
+	const author = inputAuthor(entry);
+	if (author === undefined) return entry.kind === REPLY;
+	return author.kind === "conversation" ? author.main === true : author.kind !== "subagent";
 }
 
 /** `said` as lines of a report: people's first, then the others', each in order and the newest of many. */

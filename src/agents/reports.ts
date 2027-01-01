@@ -13,10 +13,19 @@
 // A run with words of both: Pi reports the answer alone, so what the others said is written into the orchestrator's
 // conversation just before the answer stands (`onYield`), which starts no turn. It is read with Pi's report.
 //
+// Ahead of each answer, by the same ways, goes one line that says how the thread stands in the person's list and that the
+// orchestrator settle it: what its prompt says of that is far up in a long conversation.
+//
 // The orchestrator's own stop is silent, as Pi's is: a person's is counted (`StopsDoc`), that one isn't.
 
 import { agentTool, type Context, reportError, until, Workspace } from "@earendil-works/pi-roam/v1";
-import { conversationId, conversationKey, type InputAuthor, inputDraft } from "@earendil-works/pi-roam/v1/harness";
+import {
+	type ConversationKey,
+	conversationId,
+	conversationKey,
+	type InputAuthor,
+	inputDraft,
+} from "@earendil-works/pi-roam/v1/harness";
 import {
 	type ConversationId,
 	defineDoc,
@@ -43,7 +52,8 @@ import type {
 import { StopsDoc } from "@earendil-works/pi-roam/v1/worker/sessions";
 import { HeardEntry } from "../../contract.ts";
 import { projectsPlugin } from "../../plugin.ts";
-import { answerWords, cameInto, heardIn, questionWords, quote, saidLines } from "./heard.ts";
+import type { Standing } from "../shared/standing.ts";
+import { answerWords, cameInto, heardIn, questionWords, quote, saidLines, settleWords } from "./heard.ts";
 import { PROJECTS } from "./told.ts";
 
 /** The tool that asks a person something. */
@@ -100,10 +110,12 @@ export type ReportSources = {
 		readonly value: SessionSettings | undefined | null;
 	};
 	readonly harness: { readonly value: OpenHarness | undefined };
+	/** What holds of a resting thread in the session's project; none without one. */
+	readonly standing: (thread: ConversationKey) => Standing | undefined;
 };
 
 /** The reports' tasks, hooks and catch-up for a part, made once for the plugin's life. */
-export function threadReports({ settings, harness }: ReportSources) {
+export function threadReports({ settings, harness, standing }: ReportSources) {
 	const known = async (context: Context) =>
 		(await until(settings, (now) => now?.known === true, context)) as KnownSettings;
 	/** A thread's name, a resolved one's too; none for the orchestrator and for a branch of its conversation. */
@@ -112,13 +124,22 @@ export function threadReports({ settings, harness }: ReportSources) {
 		return key === now.main ? undefined : now.conversations.get(key)?.name;
 	};
 
+	/** The reminder to settle a thread that reports, as a line for what is told ahead of its report. */
+	const reminder = (now: KnownSettings, thread: ConversationId): readonly string[] => {
+		const key = conversationKey(thread);
+		const name = nameOf(now, thread);
+		const stands = now.conversations.get(key)?.archived === true ? undefined : standing(key);
+		return name === undefined || stands === undefined ? [] : [settleWords(name, stands)];
+	};
+
 	type Reporting = Runtime<ReportInput, ReportPhase>;
 	/** Tells what came into the run, in the commit that moves the task on: a restart tells it no second time. */
 	const tell = async ({ thread, came }: ReportInput, runtime: Reporting, context: Context) => {
 		const now = await known(context);
 		const main = await runtime.conversation(conversationId(now.main), context);
 		await runtime.commit(async (tx) => {
-			if (came !== undefined) await main?.admit(tx, told(thread, came, runtime.now()));
+			if (came !== undefined)
+				await main?.admit(tx, told(thread, [came, ...reminder(now, thread)].join("\n"), runtime.now()));
 			return { status: "running", checkpoint: { phase: "bring" } };
 		}, context);
 	};
@@ -152,7 +173,10 @@ export function threadReports({ settings, harness }: ReportSources) {
 		},
 	});
 
-	/** Writes what others said in a run Pi reports into the orchestrator's conversation, each word once. */
+	/**
+	 * Writes what others said in a run Pi reports into the orchestrator's conversation, each word once, and the reminder to
+	 * settle the thread.
+	 */
 	const note = async ({ thread, upTo, said }: NoteInput, runtime: Runtime<NoteInput>, context: Context) => {
 		const now = await known(context);
 		const main = await runtime.conversation(conversationId(now.main), context);
@@ -160,8 +184,9 @@ export function threadReports({ settings, harness }: ReportSources) {
 		await runtime.commit(async (tx) => {
 			const doc = await tx.doc(ThreadDoc, thread);
 			if (doc.noted >= upTo || main === undefined) return DONE;
-			const text = `Said in thread ${quote(name)} while it worked on what you gave it, in quotes (its report follows as its own message):\n${said.join("\n")}`;
-			await main.admit(tx, told(thread, text, runtime.now()));
+			const head = `Said in thread ${quote(name)} while it worked on what you gave it, in quotes (its report follows as its own message):`;
+			const lines = [...(said.length === 0 ? [] : [head, ...said]), ...reminder(now, thread)];
+			if (lines.length > 0) await main.admit(tx, told(thread, lines.join("\n"), runtime.now()));
 			doc.noted = upTo;
 			return DONE;
 		}, context);
@@ -220,9 +245,8 @@ export function threadReports({ settings, harness }: ReportSources) {
 			if (upTo === undefined || !heardIn(entries, {}).orchestrator) return undefined;
 			const fresh = entries.filter(({ id }) => id > (doc?.noted ?? 0));
 			const { said } = heardIn(fresh, asked(doc));
-			return said.length === 0
-				? undefined
-				: { kind: "tasks", tasks: [hookTask(Note, { thread, upTo, said: [saidLines(said)] })] };
+			const lines = said.length === 0 ? [] : [saidLines(said)];
+			return { kind: "tasks", tasks: [hookTask(Note, { thread, upTo, said: lines })] };
 		},
 		afterRun: async (run, api, context) => {
 			const thread = api.conversationId;

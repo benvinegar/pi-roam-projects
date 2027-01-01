@@ -117,7 +117,9 @@ it("tells once what a person said in a run that Pi reports", async () => {
 	await w.upTo(2);
 	await w.write("Shorter");
 	assert.deepEqual(texts(await w.reports(2)).at(-1), "Clips: SHORTER NOW.");
-	assert.equal((await heard()).filter(({ from }) => from === "heard").length, 1);
+	const told = (await heard()).filter(({ from }) => from === "heard").map(({ text }) => text);
+	assert.equal(told.filter((text) => text.includes("Make it blue")).length, 1);
+	assert.match(told.at(-1)!, /^Thread "Clips" reports next\./, "only how it stands");
 });
 
 it("reports answers given in quick succession, each once", async () => {
