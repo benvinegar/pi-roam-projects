@@ -113,7 +113,7 @@ const shot = async (name: string) => {
 	}
 };
 const ROW = (name: string) =>
-	`[...document.querySelectorAll('[data-projects-group="needs"] [data-projects-thread]')].find((e) => e.textContent.includes(${JSON.stringify(name)}))?.parentElement`;
+	`[...document.querySelectorAll('[data-projects-group="needs"] [data-projects-thread]')].find((e) => e.textContent.includes(${JSON.stringify(name)}))?.closest("[data-projects-row-of]")`;
 const FORM = "[data-projects-ask] form";
 /** Marks the row of a thread that asks, so a selector finds what is in it. */
 const inRow = async (name: string) => {

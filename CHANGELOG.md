@@ -7,6 +7,8 @@ write to.
 
 ### Added
 
+- A menu on each thread in the panel, by right click or its **⋯**: **Resolve**, **Reopen** or **Stop**, whichever fits,
+  **Mark as unread** and **Copy link**. Threads under **Ready for review** also have **Resolve** right on the row.
 - German UI texts: the plugin's messages now include a complete `de` catalog alongside English, so the interface
   follows the host's language. The prompts and tool descriptions stay English.
 
