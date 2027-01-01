@@ -244,6 +244,8 @@ npm run check
 npm test
 ```
 
+GitHub runs the check and the tests on every pull request and on `main` (`.github/workflows/ci.yml`).
+
 `PROJECTS_SHOTS=<folder> npm test` keeps a screenshot of each step of the end-to-end tests. Two tests need a second
 machine, which is yours over SSH: they are skipped unless `ssh 127.0.0.1` works without a password.
 
