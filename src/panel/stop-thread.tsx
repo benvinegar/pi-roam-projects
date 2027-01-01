@@ -1,27 +1,21 @@
-// Stop on a quiet thread's row: the Stop its own composer has, one press, for a run that seems to hang. What the thread
-// did stays as it is.
+// Stop from a thread's row, its menu's or the one beside a quiet thread: the Stop its own composer has, one press. What
+// the thread did stays as it is.
 
 import { Button } from "@earendil-works/elanor-react";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation } from "@earendil-works/pi-roam/v1/sessions";
-import { ErrorLine, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useState } from "react";
 import { messages } from "../../messages.ts";
 import styles from "../shared/projects.module.css";
 
 const NO_READ = [] as const;
 
-export function StopThread({
-	session,
-	conversation,
-	name,
-}: {
-	readonly session: SessionId;
-	readonly conversation: ConversationKey;
-	readonly name: string;
-}) {
-	const { t } = useMessages(messages);
+/** Stops a thread: `press` does it, `pending` until it did, `error` why it couldn't. */
+export type Stop = { readonly press: () => void; readonly pending: boolean; readonly error: string | undefined };
+
+export function useStop(session: SessionId, conversation: ConversationKey): Stop {
 	// Reached once pressed: the list alone never wakes the session's worker.
 	const [pressed, setPressed] = useState(false);
 	const hold = useHeld(AgentConversation, pressed ? { session, conversation } : undefined, NO_READ);
@@ -39,23 +33,29 @@ export function StopThread({
 		});
 	}, [stop, done, run]);
 	const lost = pressed && (hold.kind === "unavailable" || hold.kind === "failed");
+	return {
+		press: () => {
+			setDone(false);
+			setPressed(true);
+		},
+		pending: pressed && !lost,
+		error: hold.kind === "failed" ? hold.error : error,
+	};
+}
+
+export function StopThread({ name, stop }: { readonly name: string; readonly stop: Stop }) {
+	const { t } = useMessages(messages);
 	return (
-		<>
-			<Button
-				aria-label={t("stopThread", name)}
-				className={styles.quietStop}
-				data-projects-stop=""
-				density="compact"
-				hierarchy="tertiary"
-				onClick={() => {
-					setDone(false);
-					setPressed(true);
-				}}
-				pending={pressed && !lost}
-			>
-				{t("stop")}
-			</Button>
-			<ErrorLine text={hold.kind === "failed" ? hold.error : error} />
-		</>
+		<Button
+			aria-label={t("stopThread", name)}
+			className={styles.quietStop}
+			data-projects-stop=""
+			density="compact"
+			hierarchy="tertiary"
+			onClick={stop.press}
+			pending={stop.pending}
+		>
+			{t("stop")}
+		</Button>
 	);
 }

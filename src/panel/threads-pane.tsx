@@ -37,7 +37,8 @@ import { messages } from "../../messages.ts";
 import { usePullRefresh } from "../pull-requests/pull-refresh.ts";
 import { useProject } from "../shared/project-hold.ts";
 import styles from "../shared/projects.module.css";
-import { GROUPS, type Group, threadGroups } from "../shared/threads.ts";
+import { openPulls, type ThreadAct } from "../shared/thread-acts.ts";
+import { GROUPS, type Group, type Thread, threadGroups } from "../shared/threads.ts";
 import { useClock } from "../shared/use-quiet.ts";
 import { type Asks, useWaiting, type Waiting } from "../shared/waiting.ts";
 import { Artifacts } from "./artifacts.tsx";
@@ -51,8 +52,10 @@ import { NoThreads } from "./no-threads.tsx";
 import { NotProject } from "./not-project.tsx";
 import { usePressed } from "./opened.ts";
 import { type PanelSpot, PanelTabs } from "./panel-tabs.tsx";
-import { useIsNew, useSee } from "./seen.ts";
+import { ResolvedNote } from "./resolved-note.tsx";
+import { useIsNew, useMarkSeen, useSee } from "./seen.ts";
 import { SettingsView } from "./settings-view.tsx";
+import { useThreadHref } from "./thread-menu.tsx";
 import { ThreadRow } from "./thread-row.tsx";
 
 /** The panel's piece of the address: none, `context`, `machines`, `settings`, `view/<id>` or `thread/<conversation>`, checked. */
@@ -75,8 +78,8 @@ export const threadsRoute: RouteShape<ThreadsSpot> = {
 
 const OPEN_READ = ["subagents"] as const;
 const AGENT_READ = ["subagents", "archivedSubagents"] as const;
-const READ = ["notes", "outputs", "pulls"] as const;
-const NOTHING = { notes: {}, outputs: {}, pulls: {} };
+const READ = ["notes", "outputs", "pulls", "reacts"] as const;
+const NOTHING = { notes: {}, outputs: {}, pulls: {}, reacts: false };
 const NO_QUESTIONS: ReadonlyMap<string, string> = new Map();
 const NO_ASKS: readonly RequestView[] = [];
 const NO_READ = [] as const;
@@ -269,9 +272,34 @@ function ThreadList({
 	const [folds, setFolds] = useState<ReadonlyMap<Group | "artifacts", boolean>>(new Map([["resolved", true]]));
 	const fold = (group: Group | "artifacts") => setFolds((now) => new Map(now).set(group, now.get(group) !== true));
 	const isNew = useIsNew(session);
+	const markSeen = useMarkSeen(session);
+	const hrefOf = useThreadHref(session);
+	const action = useAction(agent);
+	// The thread resolved here last, for its Undo.
+	const [put, setPut] = useState<Thread>();
+	const noteGone = useCallback(() => setPut(undefined), []);
+	const archive = agent.can.archive;
+	const setArchived = async (thread: Thread, archived: boolean) => {
+		if (archive === undefined) return;
+		const { conversation } = thread;
+		const result = await action.overlap((ctx) => archive.archiveAgent({ conversation, archived }, ctx));
+		if (result.kind === "done") setPut(archived ? thread : undefined);
+	};
+	const onAct = (act: Exclude<ThreadAct, "stop">, thread: Thread) => {
+		switch (act) {
+			case "resolve":
+			case "reopen":
+				return void setArchived(thread, act === "resolve");
+			case "unread":
+			case "read":
+				return markSeen(thread, act === "unread");
+			case "link":
+				return void action.overlap(() => navigator.clipboard.writeText(hrefOf?.(thread.conversation) ?? ""));
+		}
+	};
 	const { subagents, archivedSubagents } = agent.data;
 	const held = project.kind === "ready" ? project.held : undefined;
-	const { notes, outputs, pulls } = held?.data ?? NOTHING;
+	const { notes, outputs, pulls, reacts } = held?.data ?? NOTHING;
 	const questions = waiting.get(session) ?? NO_QUESTIONS;
 	const clock = useClock(session, subagents.rows);
 	const groups = useMemo(
@@ -310,6 +338,17 @@ function ThreadList({
 				{project.kind === "none" ? <NotProject session={session} /> : null}
 				{project.kind === "failed" ? <ErrorLine text={project.error} /> : null}
 				{failed ? <ErrorLine text={t("needsFailed")} /> : null}
+				<ErrorLine text={action.error} />
+				{put === undefined ? null : (
+					<ResolvedNote
+						followed={reacts}
+						key={put.conversation}
+						name={put.name}
+						onGone={noteGone}
+						onUndo={() => void setArchived(put, false)}
+						pulls={openPulls(put.pulls).length}
+					/>
+				)}
 				{searching ? null : (
 					<Artifacts folded={folds.get("artifacts") === true} onFold={() => fold("artifacts")} session={session} />
 				)}
@@ -336,7 +375,13 @@ function ThreadList({
 													: (output) => side.open(FilePane, output, { pending: true })
 											}
 											onOpen={onOpen}
-											stops={agent.can.stop === undefined ? undefined : session}
+											onAct={onAct}
+											rights={{
+												archive: archive !== undefined,
+												stop: agent.can.stop !== undefined,
+												link: hrefOf !== undefined,
+											}}
+											session={session}
 											thread={thread}
 											machine={nameOf(thread.machine)}
 											url={(file, ctx) => pictureUrl(byMachine, file, ctx)}

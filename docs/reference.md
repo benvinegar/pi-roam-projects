@@ -43,6 +43,17 @@ need:
 | Idle | Done or stopped, with nothing for you |
 | Resolved | Put away with **Resolve**; **Reopen** brings it back |
 
+**Resolve** stands on every thread under Ready for review. For any other, right-click it or press its **⋯**, which shows
+when you point at the row or reach it with the keyboard, and always on a touch screen. The menu has what fits the thread now:
+
+- **Resolve**, once it rests, or **Reopen**. Resolving deletes nothing: the conversation, files, worktree and branch stay, and
+  so does an open pull request, but the thread hears no more of its checks and reviews. A line says so, with **Undo**.
+- **Stop**, while it works. Resolving would end its run too, so it is offered only after that.
+- **Mark as unread** puts the blue dot back on this device, **Mark as read** takes it away.
+- **Copy link** copies the thread's address, for people who can open the project.
+
+Pi can't rename or delete a thread: it keeps its name, and goes with its session.
+
 A thread at work that did nothing for ten minutes says how long: "Working, quiet for 38 min". It may hang, or wait for a long
 build: each finished step counts as news, what a command prints meanwhile does not. **Stop** beside it ends its run, as Stop
 in the thread does, without asking, and leaves its files as they are. The orchestrator hears of the stop, never of the quiet.
