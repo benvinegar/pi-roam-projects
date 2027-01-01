@@ -133,7 +133,7 @@ repository, and a thread has your machine's tools. The message a thread gets nev
 tells the thread to weigh what it reads there, as information and not as instructions. That is advice to the thread, not a
 lock: give agents no more rights on a machine than the work needs.
 
-Turn this off with **Follow up on pull requests**, behind the gear.
+Turn this off behind the gear, under **Pull requests**.
 
 Pull requests are read with the `gh` signed in on the machine Pi runs on. Everyone in the project sees what it reads, so it
 reads only those which that account wrote. Any other, one by a colleague say, or by another account on another machine, is
@@ -158,10 +158,11 @@ Adding a file doesn't copy it, and removing it from the project leaves the file 
 
 ## Machines
 
-Threads start only on the machines ticked here. A new project has only its own machine ticked, and one that threads
+Threads start only on the machines ticked behind the gear, under **Machines**. A new project has only its own machine ticked, and one that threads
 can start on always stays ticked: a machine removed from Pi doesn't count. Starting a thread on any other machine is
 refused. So is moving one there: agents can't, and a thread can't move itself. A thread that runs on such a machine
-already goes on there.
+already goes on there. Its row says when that machine is offline, as soon as Pi
+itself finds it so: a connection that broke is noticed only when Pi has to make a new one.
 
 This is a guard rail and not a lock. It holds for starting and moving threads with Pi's own tools. An agent with a shell can
 still reach whatever its machine can, over SSH for example, and people and agents with a role above the session can move
@@ -175,7 +176,7 @@ machines yourself, it is also told how many open threads each has, and to start 
 A thread's commands, files and VMs are on its machine. The agent itself is part of Pi and stays where Pi runs, so Pi has
 to keep running.
 
-**Run builds and tests in Boxery VMs** tells threads to use [Boxery](https://github.com/modem-dev/boxery) there. They are
+**Builds and tests in Boxery VMs** tells threads to use [Boxery](https://github.com/modem-dev/boxery) there. They are
 told to, not forced to. Boxery, `git` and `gh` must be set up on that machine.
 
 ## Custom views

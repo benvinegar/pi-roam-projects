@@ -4,6 +4,12 @@
 import type { Place, ProjectFile } from "../../contract.ts";
 import { shown } from "../shared/plain-text.ts";
 
+/** Where a person ticks machines. */
+export const MACHINES_AT = "the project's settings (the gear in the Project panel), under Machines";
+
+/** Where they did before 0.10.0, as the prompt of an agent from then still says. */
+export const MACHINES_WERE_AT = "the project's Machines tab (beside Context)";
+
 /** A place as a spawn's `location` gives it. */
 export function locationWords({ machine, folder }: { readonly machine: string; readonly folder: string }): string {
 	return shown(`location: { machine: ${JSON.stringify(machine)}, folder: ${JSON.stringify(folder)} }`);
@@ -42,7 +48,7 @@ export function machineNamed(
 export function notHere(machine: string | undefined, places: readonly Place[]): string | undefined {
 	if (places.some((place) => place.machine === machine)) return undefined;
 	const lines = places.map((place) => `${place.name}: \`${locationWords(place)}\``).join("; ");
-	return `projects: the person chose where this project's threads run. Start it with one of these: ${lines}. If the work can only be done elsewhere, ask the person to tick that machine in the project's Machines tab (beside Context).`;
+	return `projects: the person chose where this project's threads run. Start it with one of these: ${lines}. If the work can only be done elsewhere, ask the person to tick that machine in ${MACHINES_AT}.`;
 }
 
 /** What of a conversation's own choices says whether and where it is a thread, as the session's settings keep them. */
@@ -58,8 +64,6 @@ export function threadNow<K>(conversations: ReadonlyMap<K, Choices>, name: strin
 export const followsMain = ({ name, archived, location }: Choices): boolean =>
 	name !== undefined && archived !== true && location === undefined;
 
-const TICK = "the project's Machines tab (beside Context)";
-
 /**
  * Why a thread may not work on `asked`, as the call names it, in a project whose Machines nobody changed yet: its own
  * machine alone counts as ticked there. `own` is that machine, none where the project works nowhere; `machines` are the
@@ -71,7 +75,7 @@ export function notOwn(
 	machines: readonly { readonly machine: string; readonly name: string }[],
 ): string | undefined {
 	if (own === undefined || !machines.some(({ machine }) => machine === own))
-		return `projects: this project's own machine isn't in Pi, and no other is ticked for its threads. Ask the person to tick one in ${TICK}.`;
+		return `projects: this project's own machine isn't in Pi, and no other is ticked for its threads. Ask the person to tick one in ${MACHINES_AT}.`;
 	if (machineNamed(asked, machines) === own) return undefined;
-	return `projects: this project's threads run only on its own machine until the person ticks others. Leave \`location\` out, or give \`machine: "${own}"\`. If the work can only be done elsewhere, ask the person to tick that machine in ${TICK}.`;
+	return `projects: this project's threads run only on its own machine until the person ticks others. Leave \`location\` out, or give \`machine: "${own}"\`. If the work can only be done elsewhere, ask the person to tick that machine in ${MACHINES_AT}.`;
 }

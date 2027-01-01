@@ -15,6 +15,12 @@ write to.
 - **Projects speaks German.** Its texts follow the language you chose in Pi. What agents are told stays English. Thanks to
   @dplush (#6).
 
+### Changed
+
+- Machines has moved from a tab of its own to the settings, behind the gear, which now have three short sections: **Thread
+  models**, **Machines** and **Pull requests**.
+- A thread on another machine says so when that machine is offline.
+
 ### Fixed
 
 - A thread that updates its line or ticks off a step while one long script runs no longer shows as quiet. Its own updates

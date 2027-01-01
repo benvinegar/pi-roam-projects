@@ -66,9 +66,9 @@ Documents, widgets and boards made in the project are listed in the panel. Any o
 
 ### Machines
 
-Threads run on the project's machine. Tick others to use those too.
+Threads run on the project's machine. Tick others behind the panel's gear to use those too.
 
-![The Machines tab with two machines ticked, beside a list of threads that shows which ones run on the second machine.](docs/images/machines.png)
+![The project's settings with two machines ticked, beside a list of threads that shows which ones run on the second machine.](docs/images/machines.png)
 
 *Threads on another machine show its name.*
 

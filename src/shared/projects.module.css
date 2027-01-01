@@ -1053,27 +1053,33 @@
 	background: var(--semantic-color-background-fill-ghost-neutral-active);
 }
 
-/* A machine: its tick and name, and under them where threads start and what they use. */
-.place {
+.places {
 	display: flex;
 	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* A machine: its tick and name, and under them where threads start and what they use. */
+.placeLine {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.placeAbout {
+	flex: none;
+	color: var(--semantic-color-text-secondary);
 }
 
 .placeMore {
 	display: flex;
 	flex-direction: column;
 	align-items: start;
-	gap: var(--semantic-dimension-space-gap-x-small);
 	min-inline-size: 0;
-	padding-block-end: var(--semantic-dimension-space-padding-small);
-	padding-inline-start: var(--semantic-dimension-space-padding-large);
-}
-
-.machineLine {
-	display: flex;
-	align-items: center;
-	gap: var(--semantic-dimension-space-gap-small);
-	min-block-size: var(--semantic-dimension-size-large);
+	padding-inline-start: 2rem;
 }
 
 .tick {
@@ -1083,6 +1089,10 @@
 	gap: var(--semantic-dimension-space-gap-small);
 	min-inline-size: 0;
 	font: var(--semantic-typography-ui-secondary);
+}
+
+.placeLine > .tick {
+	flex: 0 1 auto;
 }
 
 .folder,
@@ -1143,20 +1153,30 @@
 	block-size: 1rem;
 }
 
-/* Which models threads run on: three choices, and under the last its list. */
-.models,
+/* The settings: a few sections, each a name and what can be chosen. */
+.settings {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 1.5rem;
+	min-block-size: 0;
+	padding: var(--semantic-dimension-space-padding-small);
+	overflow-y: auto;
+}
+
+.setting,
 .modelList {
 	display: flex;
 	flex-direction: column;
 	min-inline-size: 0;
 }
 
-.models {
+.setting {
 	gap: var(--semantic-dimension-space-gap-small);
 	font: var(--semantic-typography-ui-secondary);
 }
 
-.modelsTitle {
+.settingTitle {
 	margin: 0;
 	color: var(--semantic-color-text-secondary);
 	font: inherit;
@@ -1200,12 +1220,20 @@
 
 .modelChoices label,
 .modelChoices label *,
-.modelAdd {
+.settingAdd {
 	font: inherit;
 }
 
-.modelAdd {
+.settingAdd {
 	align-self: start;
 	margin-inline-start: -0.75rem;
 	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+/* In line with the names of the machines. */
+.addMachine {
+	align-self: start;
+	margin-inline-start: 1.75rem;
+	color: inherit;
+	font: inherit;
 }

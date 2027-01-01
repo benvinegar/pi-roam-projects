@@ -1,5 +1,5 @@
 // The project panel of a project's session: what it published and its threads by what they need, one thread's
-// conversation with its composer in the same place, the project's context, the machines threads run on, or a custom view. The threads are the session's subagents,
+// conversation with its composer in the same place, the project's context, its settings, or a custom view. The threads are the session's subagents,
 // read from its agent thing on the server: showing the list never wakes the session's worker.
 
 import { Button, IconButton, Text } from "@earendil-works/elanor-react";
@@ -38,7 +38,7 @@ import { usePullRefresh } from "../pull-requests/pull-refresh.ts";
 import { useProject } from "../shared/project-hold.ts";
 import styles from "../shared/projects.module.css";
 import { openPulls, type ThreadAct } from "../shared/thread-acts.ts";
-import { GROUPS, type Group, type Thread, threadGroups } from "../shared/threads.ts";
+import { elsewhere, GROUPS, type Group, type Thread, threadGroups } from "../shared/threads.ts";
 import { useClock } from "../shared/use-quiet.ts";
 import { type Asks, useWaiting, type Waiting } from "../shared/waiting.ts";
 import { Artifacts } from "./artifacts.tsx";
@@ -47,7 +47,6 @@ import { CustomView, PickArtifact, RenameView } from "./custom-view.tsx";
 import { Heading } from "./heading.tsx";
 import { useKeepFocus } from "./keep-focus.ts";
 import { pictureUrl, useMachineFiles } from "./machine-files.tsx";
-import { MachinesView } from "./machines-view.tsx";
 import { NoThreads } from "./no-threads.tsx";
 import { NotProject } from "./not-project.tsx";
 import { usePressed } from "./opened.ts";
@@ -58,11 +57,13 @@ import { SettingsView } from "./settings-view.tsx";
 import { useThreadHref } from "./thread-menu.tsx";
 import { ThreadRow } from "./thread-row.tsx";
 
-/** The panel's piece of the address: none, `context`, `machines`, `settings`, `view/<id>` or `thread/<conversation>`, checked. */
+/** The panel's piece of the address: none, `context`, `settings`, `view/<id>` or `thread/<conversation>`, checked. */
 export const threadsRoute: RouteShape<ThreadsSpot> = {
 	parse: ([first, key, ...inner]) => {
 		if (first === undefined) return { value: undefined, inner: [] };
-		if ((first === "context" || first === "machines" || first === "settings") && key === undefined)
+		// Machines had a tab before 0.10.0, which an address or a saved layout may still name.
+		if (first === "machines") return { value: undefined, inner: [] };
+		if ((first === "context" || first === "settings") && key === undefined)
 			return { value: { kind: first }, inner: [] };
 		if (first === "view" && key !== undefined && checkValue(ViewId, key) === undefined)
 			return { value: { kind: "view", view: key }, inner };
@@ -219,8 +220,6 @@ function Tabbed({
 				</WithThreads>
 			) : spot.kind === "context" ? (
 				<ContextView agent={agent} session={session} />
-			) : spot.kind === "machines" ? (
-				<MachinesView session={session} />
 			) : spot.kind === "settings" ? (
 				<SettingsView session={session} />
 			) : view === undefined ? null : (
@@ -317,10 +316,7 @@ function ThreadList({
 	const location = useConversationLocation(session, undefined);
 	const own = location.kind === "ready" ? location.chosen?.machine : undefined;
 	const machines = useMachines(session);
-	const nameOf = (machine: string | undefined) =>
-		machine === undefined || machine === own || machines.kind !== "ready"
-			? undefined
-			: machines.rows.find((row) => row.machine === machine)?.name;
+	const known = machines.kind === "ready" ? machines.rows : [];
 	const made = Object.values(outputs).flatMap((output) => output.files);
 	const [byMachine, holders] = useMachineFiles(
 		session,
@@ -383,7 +379,7 @@ function ThreadList({
 											}}
 											session={session}
 											thread={thread}
-											machine={nameOf(thread.machine)}
+											machine={elsewhere(thread, own, known)}
 											url={(file, ctx) => pictureUrl(byMachine, file, ctx)}
 										/>
 									))}

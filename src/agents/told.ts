@@ -31,6 +31,7 @@ import { ChangesEntry } from "../../contract.ts";
 import { projectsPlugin } from "../../plugin.ts";
 import { changesText } from "./changes.ts";
 import { type ModelsNow, SAME } from "./models.ts";
+import { MACHINES_AT, MACHINES_WERE_AT } from "./places.ts";
 import { newsMark, type ProjectContext, type Role, type ToolNames } from "./prompt.ts";
 
 /** The section's key in the system prompt. */
@@ -94,8 +95,20 @@ export async function toldSection(
 		const view = await conversation.context(context);
 		const { told } = (await harness.durable.snapshot(ToldDoc, conversationId, context)) ?? {};
 		const fixed = (mark: string) => hash(write(NOTHING, mark));
-		if (has !== undefined && told !== undefined && told.fixed === fixed(told.mark) && holds(told, has, view)) {
-			const text = changesText(role, contextOf(told.project), project, names);
+		// Where machines are ticked moved once: an agent that was told the old place keeps its section, and hears of it.
+		const moved =
+			told !== undefined &&
+			told.fixed === hash(write(NOTHING, told.mark).replaceAll(MACHINES_AT, MACHINES_WERE_AT)) &&
+			told.fixed !== fixed(told.mark);
+		if (
+			has !== undefined &&
+			told !== undefined &&
+			(moved || told.fixed === fixed(told.mark)) &&
+			holds(told, has, view)
+		) {
+			// With machines ticked its section says nothing of where.
+			const also = moved && [told.project, project].every(({ places }) => places.length === 0) ? [MOVED] : [];
+			const text = changesText(role, contextOf(told.project), project, names, also);
 			// The run answers this one: a user's message or a tool's result.
 			const at = view.contributions.findLastIndex((messages) => messages.some(({ role }) => role !== "system"));
 			const newest = view.entries[at];
@@ -107,7 +120,12 @@ export async function toldSection(
 						model: NO_WORDS,
 						edits: [{ target: newest.id, action: "replace", messages }],
 					});
-					(await tx.doc(ToldDoc, conversationId)).told = { ...told, project: kept(project), last: id };
+					(await tx.doc(ToldDoc, conversationId)).told = {
+						...told,
+						fixed: fixed(told.mark),
+						project: kept(project),
+						last: id,
+					};
 				}, context);
 			}
 			return has;
@@ -141,6 +159,8 @@ export async function toldSection(
 		return has ?? write(project, newMark());
 	}
 }
+
+const MOVED = `The person ticks the machines of threads in ${MACHINES_AT} now. There is no Machines tab any more.`;
 
 /** An entry that only edits others has no words. Left out, Pi 1.12 can't send the entry on to a page that follows along. */
 const NO_WORDS: Message[] = [];
