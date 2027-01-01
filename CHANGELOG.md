@@ -3,20 +3,15 @@
 A project is a session whose agent, the orchestrator, gives work to threads: agents of their own that you can read and
 write to.
 
-## [Unreleased]
-
-### Added
-
-- Choose which models threads run on, behind the gear under **Thread models**: the same as the orchestrator, as before;
-  any the orchestrator picks for each thread; or only those you list. Thanks to @ArthurFranckPat (#2).
-- A thread's card shows its model and thinking level.
-
-## [0.9.2]
+## [0.10.0]
 
 ### Added
 
 - A menu on each thread in the panel, by right click or its **⋯**: **Resolve**, **Reopen** or **Stop**, whichever fits,
   **Mark as unread** and **Copy link**. Threads under **Ready for review** also have **Resolve** right on the row.
+- Choose which models threads run on, behind the gear under **Thread models**: the same as the orchestrator, as before;
+  any the orchestrator picks for each thread; or only those you list. Thanks to @ArthurFranckPat (#2).
+- A thread's card shows its model and thinking level.
 - **Projects speaks German.** Its texts follow the language you chose in Pi. What agents are told stays English. Thanks to
   @dplush (#6).
 

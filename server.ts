@@ -97,7 +97,7 @@ const Views = projectsPlugin.thingValue(ProjectKind, "views", { version: 1, sche
 
 const StoredWatch = projectsPlugin.thingValue(ProjectKind, "watch", { version: 1, schema: Watch, empty: {} });
 
-/** When the command began that opened a followed pull request, by the address; none for those followed before 0.9.2. */
+/** When the command began that opened a followed pull request, by the address; none for those followed before 0.10.0. */
 const Since = projectsPlugin.thingValue(ProjectKind, "opened-since", { version: 1, schema: map(int()), empty: {} });
 
 /** How often reviews and comments woke a thread, by the pull request's address. */
