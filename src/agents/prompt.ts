@@ -4,7 +4,7 @@
 
 import { barred, shown } from "../shared/plain-text.ts";
 import { type ModelsNow, modelsWords } from "./models.ts";
-import { openThreads } from "./places.ts";
+import { MACHINES_AT, openThreads } from "./places.ts";
 
 /** The installed names of the tools the texts name. */
 export type ToolNames = {
@@ -107,7 +107,7 @@ export function placesWords({ places, own }: Pick<ProjectContext, "places" | "ow
 			...listed(places.map(({ name, at, threads }) => `${name}: \`${at}\` (${openThreads(threads)})`)),
 		];
 	return [
-		`${own === undefined ? "This project works on no machine, so neither do its threads" : `Threads run only on this project's own machine: leave \`location\` out, or give this one, in any folder there: \`${own}\``}. Starting one on another machine, or moving one there, is refused until the person ticks that machine in the project's Machines tab (beside Context), so don't try others: ask the person when work needs one.`,
+		`${own === undefined ? "This project works on no machine, so neither do its threads" : `Threads run only on this project's own machine: leave \`location\` out, or give this one, in any folder there: \`${own}\``}. Starting one on another machine, or moving one there, is refused until the person ticks that machine in ${MACHINES_AT}, so don't try others: ask the person when work needs one.`,
 	];
 }
 

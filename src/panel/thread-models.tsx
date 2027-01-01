@@ -37,8 +37,8 @@ export function ThreadModelsChoice({
 	const { t } = useMessages(messages);
 	const title = useId();
 	return (
-		<div className={styles.models} data-projects-models={value.choose}>
-			<h3 className={styles.modelsTitle} id={title}>
+		<section aria-labelledby={title} className={styles.setting} data-projects-models={value.choose}>
+			<h3 className={styles.settingTitle} id={title}>
 				{t("modelsThreads")}
 			</h3>
 			<Radio.Group
@@ -62,7 +62,7 @@ export function ThreadModelsChoice({
 				))}
 			</Radio.Group>
 			{value.choose === "only" ? <Listed change={change} only={value.only} session={session} /> : null}
-		</div>
+		</section>
 	);
 }
 
@@ -142,7 +142,7 @@ function AddModel({ offers, onAdd }: { readonly offers: readonly Offer[]; readon
 			}}
 			value={null}
 		>
-			<SearchableDropdown.Trigger className={styles.modelAdd} data-projects-add-model="" variant="ghost">
+			<SearchableDropdown.Trigger className={styles.settingAdd} data-projects-add-model="" variant="ghost">
 				<AddIcon />
 				{t("modelsAdd")}
 			</SearchableDropdown.Trigger>

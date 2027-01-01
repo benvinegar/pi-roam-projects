@@ -40,6 +40,14 @@ const KEYS = (() => {
 })();
 const SSH = { skip: KEYS === undefined && "needs `ssh 127.0.0.1` without a password" };
 
+/** The key of a host nobody reaches. */
+const UNREACHED = `ssh-ed25519 ${Buffer.concat([
+	Buffer.from([0, 0, 0, 11]),
+	Buffer.from("ssh-ed25519"),
+	Buffer.from([0, 0, 0, 32]),
+	Buffer.alloc(32, 7),
+]).toString("base64")}`;
+
 let base: string;
 let copy: Awaited<ReturnType<typeof pluginCopy>>;
 let page: OpenedPage;
@@ -74,15 +82,9 @@ const asPerson = <V>(work: (ctx: Ctx) => Promise<V>) => page.server.host.root(wo
 const machines = () =>
 	asPerson(async (ctx) => {
 		const pi = await ctx.get(Workspace, { workspace: PI_WORKSPACE });
-		const unreached = Buffer.concat([
-			Buffer.from([0, 0, 0, 11]),
-			Buffer.from("ssh-ed25519"),
-			Buffer.from([0, 0, 0, 32]),
-			Buffer.alloc(32, 7),
-		]);
 		const input = {
 			address: { host: "127.0.0.1" },
-			hostKeys: KEYS ?? [`ssh-ed25519 ${unreached.toString("base64")}`],
+			hostKeys: KEYS ?? [UNREACHED],
 			signIn: { kind: "system" },
 		};
 		await pi.makeThing!({ kind: "pi.ssh.host" as KindName, name: "workshop", input }, ctx);
@@ -102,12 +104,12 @@ const tried = async (machine) => {
 		await tools.pi__subagents__tools__spawn({ name, task: "quiet: Wait.", ...(machine === undefined ? {} : { location: { machine, folder: ${JSON.stringify(base)} } }) });
 	} catch (error) {
 		const why = String(error);
-		return why.includes("only on its own machine") && why.includes("Machines tab") ? "refused" : why.includes("isn't in Pi") && why.includes("Machines tab") ? "gone" : why;
+		return why.includes("only on its own machine") && why.includes("under Machines") ? "refused" : why.includes("isn't in Pi") && why.includes("under Machines") ? "gone" : why;
 	}
 	await tools.pi__subagents__tools__stop({ name, archive: true });
 	return "started";
 };
-const outcome = (call) => call.then(() => "done", (error) => (String(error).includes("Machines tab") ? "refused" : String(error)));
+const outcome = (call) => call.then(() => "done", (error) => (String(error).includes("under Machines") ? "refused" : String(error)));
 const change = (name, args) => outcome(tools.pi__subagents__tools__update({ name, ...args }));
 const goTo = (location) => outcome(tools.pi__sessions__session__configure({ location }));
 const at = (machine) => ({ machine, folder: ${JSON.stringify(base)} });
@@ -179,7 +181,7 @@ it("follows a project whose own machine is another, and says so once that is gon
 	});
 	await say("Go.");
 	assert.deepEqual(await kept(session, 3), ["started", "started", "refused"]);
-	await page.browser.click('[data-projects-tab="machines"]');
+	await page.browser.click("[data-projects-gear]");
 	await page.browser.wait(
 		"document.querySelector('[data-projects-place=\"workshop\"] [role=\"checkbox\"]')?.getAttribute('aria-checked') === 'true'",
 	);
@@ -191,6 +193,23 @@ it("follows a project whose own machine is another, and says so once that is gon
 	await say("Go on.");
 	assert.deepEqual((await kept(session, 6)).slice(3), ["started", "gone", "gone"]);
 	assert.deepEqual(page.browser.errors, []);
+});
+
+it("says which machine is offline", async () => {
+	const { pi } = await machines();
+	await asPerson(async (ctx) => {
+		const place = await ctx.get(Workspace, { workspace: PI_WORKSPACE });
+		// Nothing answers there.
+		const input = { address: { host: "127.0.0.1", port: 9 }, hostKeys: [UNREACHED], signIn: { kind: "system" } };
+		await place.makeThing!({ kind: "pi.ssh.host" as KindName, name: "attic", input }, ctx);
+	});
+	await begin(pi, {});
+	const { browser } = page;
+	await browser.click("[data-projects-gear]");
+	const line = (name: string) => `document.querySelector('[data-projects-place="${name}"]')?.textContent`;
+	await browser.wait(`${line("attic")}?.includes('Offline')`);
+	assert.equal(await browser.evaluate(`${line("This device")}.includes('Offline')`), false);
+	assert.deepEqual(browser.errors, []);
 });
 
 it("keeps the last ticked machine that is in Pi, whatever ticked ones were removed", async () => {
@@ -205,7 +224,7 @@ it("keeps the last ticked machine that is in Pi, whatever ticked ones were remov
 		] as const)
 			await project.setPlace!({ machine, place: { machine, name, folder: base, vms: false } }, ctx);
 	});
-	await browser.click('[data-projects-tab="machines"]');
+	await browser.click("[data-projects-gear]");
 	const box = (name: string) => `document.querySelector('[data-projects-place="${name}"] [role="checkbox"]')`;
 	const off = (name: string) => `(${box(name)}?.disabled || ${box(name)}?.getAttribute('aria-disabled') === 'true')`;
 	await browser.wait(`${box("workshop")} !== null && ${box("This device")} !== null && !${off("This device")}`);

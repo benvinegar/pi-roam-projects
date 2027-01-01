@@ -26,6 +26,7 @@ export function changesText(
 	before: ProjectContext,
 	now: ProjectContext,
 	names: ToolNames,
+	also: readonly string[] = [],
 ): string | undefined {
 	const parts = [
 		instructionsChange(before.instructions.trim(), now.instructions.trim()),
@@ -35,6 +36,7 @@ export function changesText(
 			: [vmChange(before.vm, now.vm)]),
 		...pinsChange(before.pins, now.pins),
 		...filesChange(before, now),
+		...also,
 	].filter((part) => part !== undefined);
 	return parts.length === 0 ? undefined : [HEAD, ...parts].join("\n\n");
 }

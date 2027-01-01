@@ -151,3 +151,13 @@ export function pullGroups(pulls: readonly ThreadPull[]): readonly PullGroup[] {
 		return those.length <= PULLS_NAMED ? those.map((pull) => ({ state, pulls: [pull] })) : [{ state, pulls: those }];
 	});
 }
+
+/** The machine a thread runs on where that isn't the project's `own`, and whether Pi, whose list `known` is, finds it offline. */
+export function elsewhere(
+	{ machine }: Pick<Thread, "machine">,
+	own: string | undefined,
+	known: readonly { readonly machine: string; readonly name: string; readonly status: "ready" | "unavailable" }[],
+): { readonly name: string; readonly offline: boolean } | undefined {
+	const row = machine === own ? undefined : known.find((each) => each.machine === machine);
+	return row === undefined ? undefined : { name: row.name, offline: row.status === "unavailable" };
+}

@@ -369,16 +369,19 @@ it("plays the project", { timeout: 600_000 }, async () => {
 			await browser.settled("[data-projects-thread]");
 		};
 		// What works where, beside the machines it may work on.
-		const half = async (tab: string, from: string) => {
-			await toTab(tab);
+		const half = async (show: () => Promise<void>, from: string) => {
+			await show();
 			await pause(900);
 			const { x, width } = await boxOf(0, panel);
-			const { y } = await boxOf(tab === "threads" ? 14 : 4, from);
+			const { y } = await boxOf(14, from);
 			return capture({ x, y, width, height: 432 });
 		};
 		await write(
 			"machines",
-			[await half("threads", '[data-projects-group="ready"]'), await half("machines", "[data-projects-tabs]")],
+			[
+				await half(() => toTab("threads"), '[data-projects-group="ready"]'),
+				await half(() => browser.click("[data-projects-gear]"), "[data-projects-machines]"),
+			],
 			2200,
 		);
 		await toTab("threads");

@@ -21,7 +21,7 @@ import { fileKey, fileName } from "../shared/items.ts";
 import { PullMark, StandMark } from "../shared/marks.tsx";
 import styles from "../shared/projects.module.css";
 import { type Rights, type ThreadAct, threadActs } from "../shared/thread-acts.ts";
-import { type PullGroup, pullGroups, type Thread, type ThreadPull } from "../shared/threads.ts";
+import { type elsewhere, type PullGroup, pullGroups, type Thread, type ThreadPull } from "../shared/threads.ts";
 import { useStand } from "../shared/use-quiet.ts";
 import { NoSuchFile } from "./machine-files.tsx";
 import { StopThread, useStop } from "./stop-thread.tsx";
@@ -49,8 +49,8 @@ export function ThreadRow({
 	/** What it asks the reader. */
 	readonly asks: readonly RequestView[];
 	readonly isNew: boolean;
-	/** The machine it runs on, when that isn't the project's own. */
-	readonly machine: string | undefined;
+	/** The machine it runs on, when that isn't the project's own, and whether Pi last found it offline. */
+	readonly machine: ReturnType<typeof elsewhere>;
 	readonly session: SessionId;
 	/** What the reader may do with its threads. */
 	readonly rights: Rights;
@@ -138,7 +138,8 @@ export function ThreadRow({
 							{machine === undefined ? null : (
 								<span className={styles.machine} data-projects-machine="">
 									<ComputerIcon />
-									{machine}
+									{machine.name}
+									{machine.offline ? ` · ${t("offline")}` : null}
 								</span>
 							)}
 							{pullGroups(thread.pulls).map((group) =>
