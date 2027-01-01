@@ -6,7 +6,7 @@ import { contribute, defineFacet, MyMarks, Translations } from "@earendil-works/
 import { thingPage, ViewAgendaIcon } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailActions, CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
 import { composerPart, entryRenderer, SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
-import { ChangesEntry, HeardEntry, Listed, ProjectKind } from "./contract.ts";
+import { ChangesEntry, DefaultsKind, HeardEntry, Listed, ProjectKind } from "./contract.ts";
 import { ThreadsPane } from "./contract.web.ts";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
@@ -18,6 +18,7 @@ import { OpenThreads } from "./src/panel/open-threads.tsx";
 import { ProjectMake } from "./src/panel/project-make.tsx";
 import { ThreadsPaneView, threadsRoute } from "./src/panel/threads-pane.tsx";
 import { ProjectsSection } from "./src/rail.tsx";
+import { DEFAULTS_READ, ProjectsSettings } from "./src/settings/projects-page.tsx";
 import { listedChange } from "./src/shared/project-hold.ts";
 
 export default defineFacet((host, self) => {
@@ -27,6 +28,13 @@ export default defineFacet((host, self) => {
 		configuration: true,
 		views: [],
 		make: { component: ProjectMake },
+	});
+	thingPage(self, DefaultsKind, {
+		title: messages.message("projects"),
+		icon: ViewAgendaIcon,
+		configuration: true,
+		views: [],
+		settings: { component: ProjectsSettings, read: DEFAULTS_READ },
 	});
 	self.contribute(CodingRailSections, [
 		{ slot: "body", part: projectsPlugin.id("projects"), order: 20, component: ProjectsSection },

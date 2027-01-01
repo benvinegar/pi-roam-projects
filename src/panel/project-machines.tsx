@@ -1,8 +1,8 @@
-// The machines the project's threads run on, in its settings: ticked or not, and under a ticked one the folder threads
-// start in and whether their builds and tests go to a Boxery VM.
+// The machines threads run on, in a project's settings and in the defaults of new ones: ticked or not, and under a ticked
+// one the folder threads start in and whether their builds and tests go to a Boxery VM.
 
 import { Button } from "@earendil-works/elanor-react";
-import { PI_WORKSPACE, type SessionId, type Static } from "@earendil-works/pi-roam/v1";
+import { PI_WORKSPACE, type SessionId, type Static, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { MachineRow as Row } from "@earendil-works/pi-roam/v1/environments";
 import { Files } from "@earendil-works/pi-roam/v1/files";
 import type { Location } from "@earendil-works/pi-roam/v1/harness";
@@ -22,6 +22,8 @@ import { useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions
 import { useId } from "react";
 import type { Place } from "../../contract.ts";
 import { messages } from "../../messages.ts";
+import type { PlaceChange } from "../shared/changes-of-settings.ts";
+import { folderName } from "../shared/folder-name.ts";
 import styles from "../shared/projects.module.css";
 import { Tick } from "./tick.tsx";
 
@@ -29,9 +31,9 @@ const INFO = ["info"] as const;
 
 type Machine = Static<typeof Row>;
 
-/** A machine's change: how threads run on it now, or (no place) that they no longer do. */
-export type PlaceChange = { readonly machine: Place["machine"]; readonly place?: Place };
+type Change = (changes: readonly PlaceChange[]) => void;
 
+/** The machines of a project: `places` are those ticked, none while nobody changed any. */
 export function ProjectMachines({
 	session,
 	places,
@@ -40,39 +42,79 @@ export function ProjectMachines({
 	readonly session: SessionId;
 	readonly places: readonly Place[];
 	/** Makes changes, one after the other. None: a reader who may only look. */
-	readonly change: ((changes: readonly PlaceChange[]) => void) | undefined;
+	readonly change: Change | undefined;
 }) {
-	const { t } = useMessages(messages);
-	const title = useId();
 	const location = useConversationLocation(session, undefined);
 	const own = location.kind === "ready" ? (location.chosen ?? undefined) : undefined;
 	const machines = useMachines(session);
+	// With none ticked, threads run where the project does: that machine shows ticked, and is kept as others join it.
+	const at =
+		places.length === 0 && machines.kind === "ready"
+			? machines.rows.find(({ agentsWork, machine }) => agentsWork && machine === own?.machine)
+			: undefined;
+	const implied = at === undefined ? undefined : asPlace(at, own);
+	return (
+		<Machines
+			change={
+				change &&
+				((changes) => {
+					const first = changes.some(({ machine }) => machine === implied?.machine) ? undefined : implied;
+					change(first === undefined ? changes : [{ machine: first.machine, place: first }, ...changes]);
+				})
+			}
+			places={implied === undefined ? places : [implied]}
+			workspace={session}
+		/>
+	);
+}
+
+/** The machines of new projects: first the one each project works on itself. */
+export function DefaultMachines({
+	workspace,
+	own,
+	places,
+	change,
+	changeOwn,
+}: {
+	readonly workspace: WorkspaceId;
+	readonly own: boolean;
+	readonly places: readonly Place[];
+	readonly change: Change | undefined;
+	readonly changeOwn: ((own: boolean) => void) | undefined;
+}) {
+	return <Machines change={change} own={{ ticked: own, change: changeOwn }} places={places} workspace={workspace} />;
+}
+
+function Machines({
+	workspace,
+	places,
+	own,
+	change,
+}: {
+	readonly workspace: WorkspaceId;
+	readonly places: readonly Place[];
+	/** For new projects, the line of a project's own machine, whichever that will be; folders are then not asked. */
+	readonly own?: { readonly ticked: boolean; readonly change: ((ticked: boolean) => void) | undefined };
+	readonly change: Change | undefined;
+}) {
+	const { t } = useMessages(messages);
+	const title = useId();
+	const machines = useMachines(workspace);
 	const pi = useWorkspace(PI_WORKSPACE, INFO);
 	const root = pi.kind === "ready" ? pi.held.data.info.workspace : undefined;
 	const links = useLinks();
+	const placeOf = ({ machine }: Machine) => places.find((place) => place.machine === machine);
 	const rows =
-		machines.kind === "ready"
-			? machines.rows.filter(
-					({ agentsWork, machine }) => agentsWork || places.some((place) => place.machine === machine),
-				)
-			: [];
+		machines.kind === "ready" ? machines.rows.filter((row) => row.agentsWork || placeOf(row) !== undefined) : [];
 	const gone =
 		machines.kind === "ready" ? places.filter((place) => !rows.some(({ machine }) => machine === place.machine)) : [];
-	// With none ticked, threads run where the project does: that machine shows ticked, and is kept as others join it.
-	const implied = places.length === 0 ? rows.find(({ machine }) => machine === own?.machine) : undefined;
-	const placeOf = ({ machine }: Machine) =>
-		implied !== undefined && machine === implied.machine
-			? asPlace(implied, own)
-			: places.find((place) => place.machine === machine);
 	// Threads can't start on a ticked machine that was removed from Pi, or that agents may not use.
 	const usable = rows.filter((row) => row.agentsWork && placeOf(row) !== undefined);
-	const set = (machine: Place["machine"], place: Place | undefined) => {
-		const first = implied !== undefined && implied.machine !== machine ? asPlace(implied, own) : undefined;
-		change?.([
-			...(first === undefined ? [] : [{ machine: first.machine, place: first }]),
-			{ machine, ...(place === undefined ? {} : { place }) },
-		]);
-	};
+	// Without any other, a new project's threads run on its own machine.
+	const ownTicked = own !== undefined && (own.ticked || (machines.kind === "ready" && usable.length === 0));
+	const count = usable.length + (ownTicked ? 1 : 0);
+	const set = (machine: Place["machine"], place: Place | undefined) =>
+		change?.([{ machine, ...(place === undefined ? {} : { place }) }]);
 	return (
 		<section aria-labelledby={title} className={styles.setting} data-projects-machines="">
 			<h3 className={styles.settingTitle} id={title}>
@@ -80,16 +122,27 @@ export function ProjectMachines({
 			</h3>
 			{machines.kind === "failed" ? <ErrorLine text={machines.error} /> : null}
 			<ul className={styles.places}>
+				{own === undefined ? null : (
+					<li data-projects-own-machine="">
+						<Tick
+							checked={ownTicked}
+							disabled={own.change === undefined || machines.kind !== "ready" || (ownTicked && count === 1)}
+							label={t("ownMachine")}
+							onChange={(ticked) => own.change?.(ticked)}
+						/>
+					</li>
+				)}
 				{rows.map((row) => (
 					<MachineLine
-						alone={rows.length + gone.length === 1}
+						alone={own === undefined && rows.length + gone.length === 1}
+						asksFolder={own === undefined}
 						key={row.machine}
 						// One machine is always left to run on.
-						last={usable.length === 1 && usable[0] === row}
+						last={count === 1 && usable[0] === row}
 						onChange={change === undefined ? undefined : (place) => set(row.machine, place)}
 						place={placeOf(row)}
 						row={row}
-						session={session}
+						workspace={workspace}
 					/>
 				))}
 				{gone.map((place) => (
@@ -132,25 +185,27 @@ const SHEET = "place-folder";
 
 /** One machine: ticked or not; ticked, the folder threads start in, and whether their builds go to a Boxery VM. */
 function MachineLine({
-	session,
+	workspace,
 	row,
 	place,
 	last,
 	alone,
+	asksFolder,
 	onChange,
 }: {
-	readonly session: SessionId;
+	readonly workspace: WorkspaceId;
 	readonly row: Machine;
 	readonly place: Place | undefined;
 	/** Threads have no other machine, so it can't be unticked. */
 	readonly last: boolean;
 	/** It is the only one there is: nobody asks why it can't be unticked. */
 	readonly alone: boolean;
+	readonly asksFolder: boolean;
 	readonly onChange: ((place: Place | undefined) => void) | undefined;
 }) {
 	const { t } = useMessages(messages);
 	const sheet = useSheet();
-	const files = useHeld(Files, { workspace: session, machine: row.machine }, HOME);
+	const files = useHeld(Files, { workspace, machine: row.machine }, HOME);
 	const read = files.kind === "ready" ? files.held.data.home : undefined;
 	const home = read?.kind === "found" ? read.home : undefined;
 	// Pi's list learns of it at the next try to reach the machine; asking for its home is one.
@@ -178,17 +233,19 @@ function MachineLine({
 			</div>
 			{place === undefined ? null : (
 				<div className={styles.placeMore}>
-					<button
-						aria-label={t("placeFolder", folderName(place.folder, home))}
-						className={styles.folder}
-						disabled={onChange === undefined || home === undefined}
-						onClick={() => sheet.open(SHEET)}
-						title={t("placeFolder", place.folder)}
-						type="button"
-					>
-						<FolderIcon />
-						<span className={styles.itemName}>{folderName(place.folder, home)}</span>
-					</button>
+					{asksFolder ? (
+						<button
+							aria-label={t("placeFolder", folderName(place.folder, home))}
+							className={styles.folder}
+							disabled={onChange === undefined || home === undefined}
+							onClick={() => sheet.open(SHEET)}
+							title={t("placeFolder", place.folder)}
+							type="button"
+						>
+							<FolderIcon />
+							<span className={styles.itemName}>{folderName(place.folder, home)}</span>
+						</button>
+					) : null}
 					<div data-projects-vms="">
 						<Tick
 							checked={place.vms}
@@ -208,16 +265,9 @@ function MachineLine({
 						sheet.close();
 					}}
 					start={place.folder}
-					workspace={session}
+					workspace={workspace}
 				/>
 			) : null}
 		</li>
 	);
-}
-
-/** A folder as people write it: from the home folder on, where it is in there. */
-function folderName(folder: string, home: string | undefined): string {
-	return home !== undefined && (folder === home || folder.startsWith(`${home}/`))
-		? `~${folder.slice(home.length)}`
-		: folder;
 }
