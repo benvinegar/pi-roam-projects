@@ -234,12 +234,21 @@
 	block-size: 1rem;
 }
 
+/* A thread's row and what can be done with it, in one grid: its mark, its name, Resolve, its time and its menu's …. */
+.threadHead {
+	display: grid;
+	position: relative;
+	grid-template-columns:
+		calc(var(--semantic-dimension-space-padding-small) + var(--semantic-dimension-size-icon))
+		minmax(0, 1fr) auto auto auto;
+}
+
 .thread {
 	display: grid;
-	grid-template-columns: var(--semantic-dimension-size-icon) minmax(0, 1fr) auto;
-	column-gap: var(--semantic-dimension-space-gap-small);
-	inline-size: 100%;
-	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
+	grid-row: 1;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	padding: var(--semantic-dimension-space-padding-x-small) 0;
 	border: 0;
 	border-radius: var(--semantic-dimension-radius-small);
 	background: transparent;
@@ -247,6 +256,36 @@
 	font: var(--semantic-typography-ui-secondary);
 	text-align: start;
 	cursor: pointer;
+}
+
+.threadResolve,
+.threadMore {
+	z-index: 1;
+	grid-row: 1;
+	align-self: start;
+	margin-block-start: 0.125rem;
+}
+
+/* Quiet until pointed at: the list may have many. */
+.threadHead > .threadResolve {
+	grid-column: 3;
+	margin-block-start: 0.25rem;
+	margin-inline-start: var(--semantic-dimension-space-gap-x-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.threadHead > .threadResolve:is(:hover, :focus-visible) {
+	color: var(--semantic-color-text-primary);
+}
+
+.threadResolve svg {
+	inline-size: 1rem;
+	block-size: 1rem;
+}
+
+.threadMore {
+	grid-column: 5;
 }
 
 .thread:focus-visible,
@@ -263,11 +302,19 @@
 
 .threadMark {
 	display: grid;
+	padding-inline-start: var(--semantic-dimension-space-padding-small);
 	place-items: center;
 }
 
 .threadName {
+	margin-inline-start: var(--semantic-dimension-space-gap-small);
 	overflow-wrap: anywhere;
+}
+
+.thread > :is(.threadTime, .newDot) {
+	grid-column: 4;
+	justify-self: end;
+	margin-inline: var(--semantic-dimension-space-gap-small) var(--semantic-dimension-space-padding-small);
 }
 
 .threadTime,
@@ -288,10 +335,44 @@
 .threadLine {
 	display: -webkit-box;
 	grid-column: 2 / -1;
+	margin-inline: var(--semantic-dimension-space-gap-small) var(--semantic-dimension-space-padding-small);
 	overflow: hidden;
 	overflow-wrap: anywhere;
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
+}
+
+/* A pointer sees the … in the time's place, on that row; the keyboard's focus too. A finger always does, beside it. */
+@media (hover: hover) {
+	.threadHead:not([data-narrow]) > .threadMore {
+		grid-column: 4;
+		justify-self: end;
+		margin-inline-end: var(--semantic-dimension-space-gap-x-small);
+	}
+
+	.threadHead:not([data-narrow], :hover, :has(:focus-visible), :has([data-popup-open]), [data-popup-open])
+		> .threadMore {
+		opacity: 0;
+	}
+
+	.threadHead:not([data-narrow]):is(:hover, :has(:focus-visible), :has([data-popup-open]), [data-popup-open])
+		> .thread
+		> :is(.threadTime, .newDot) {
+		visibility: hidden;
+	}
+}
+
+/* What a resolve from the list left behind, with Undo. */
+.resolvedNote {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-inline-start: var(--semantic-dimension-space-padding-small);
+}
+
+.resolvedNote > :first-child {
+	overflow-wrap: anywhere;
 }
 
 /* A thread at work that has been quiet for long, with Stop. */
@@ -817,8 +898,10 @@
 	color: var(--semantic-color-text-warning);
 }
 
+/* On the name's first line, as the … that takes its place. */
 .newDot {
-	align-self: center;
+	align-self: start;
+	margin-block-start: 0.375rem;
 	inline-size: 0.5rem;
 	block-size: 0.5rem;
 	border-radius: var(--semantic-dimension-radius-full);

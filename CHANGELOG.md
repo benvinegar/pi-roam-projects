@@ -7,6 +7,8 @@ write to.
 
 ### Added
 
+- A menu on each thread in the panel, by right click or its **⋯**: **Resolve**, **Reopen** or **Stop**, whichever fits,
+  **Mark as unread** and **Copy link**. Threads under **Ready for review** also have **Resolve** right on the row.
 - **Projects speaks German.** Its texts follow the language you chose in Pi. What agents are told stays English. Thanks to
   @dplush (#6).
 

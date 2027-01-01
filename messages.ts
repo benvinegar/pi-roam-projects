@@ -94,6 +94,19 @@ export const messages = inLanguages({
 		noMatch: "No threads match your search.",
 		resolve: "Resolve",
 		reopen: "Reopen",
+		threadOptions: (name: string) => `Options for ${name}`,
+		markUnread: "Mark as unread",
+		markRead: "Mark as read",
+		copyLink: "Copy link",
+		resolveThread: (name: string) => `Resolve ${name}`,
+		resolvedNote: (name: string) => `Resolved: ${name}.`,
+		pullsStay: (count: number) =>
+			count === 1 ? "Its pull request stays open." : `Its ${count} pull requests stay open.`,
+		pullsUnfollowed: (count: number) =>
+			count === 1
+				? "Its pull request stays open, and the thread no longer follows it."
+				: `Its ${count} pull requests stay open, and the thread no longer follows them.`,
+		undo: "Undo",
 		instructions: "Instructions",
 		instructionsHint: "How should agents work in this project?",
 		memory: "Memory",
@@ -265,6 +278,19 @@ export const messages = inLanguages({
 		noMatch: "Keine Threads passen zu deiner Suche.",
 		resolve: "Erledigen",
 		reopen: "Wieder öffnen",
+		threadOptions: (name: string) => `Optionen für ${name}`,
+		markUnread: "Als ungelesen markieren",
+		markRead: "Als gelesen markieren",
+		copyLink: "Link kopieren",
+		resolveThread: (name: string) => `${name} erledigen`,
+		resolvedNote: (name: string) => `Erledigt: ${name}.`,
+		pullsStay: (count: number) =>
+			count === 1 ? "Sein Pull Request bleibt offen." : `Seine ${count} Pull Requests bleiben offen.`,
+		pullsUnfollowed: (count: number) =>
+			count === 1
+				? "Sein Pull Request bleibt offen, und der Thread verfolgt ihn nicht mehr."
+				: `Seine ${count} Pull Requests bleiben offen, und der Thread verfolgt sie nicht mehr.`,
+		undo: "Rückgängig",
 		instructions: "Anweisungen",
 		instructionsHint: "Wie sollen die Agenten in diesem Projekt arbeiten?",
 		memory: "Gedächtnis",

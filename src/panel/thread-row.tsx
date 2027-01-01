@@ -1,6 +1,7 @@
 // One thread in the panel's list: how it stands, its name and line, its time or a dot while it has something new, and,
 // joined to it by a line, what it made: its pull requests by their state on GitHub, its files, small pictures.
 
+import { Button } from "@earendil-works/elanor-react";
 import type { Context, RequestView, SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import {
@@ -8,6 +9,7 @@ import {
 	CloseSmallIcon,
 	ComputerIcon,
 	DescriptionIcon,
+	ErrorLine,
 	Menu,
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
@@ -18,11 +20,13 @@ import { messages } from "../../messages.ts";
 import { fileKey, fileName } from "../shared/items.ts";
 import { PullMark, StandMark } from "../shared/marks.tsx";
 import styles from "../shared/projects.module.css";
+import { type Rights, type ThreadAct, threadActs } from "../shared/thread-acts.ts";
 import { type PullGroup, pullGroups, type Thread, type ThreadPull } from "../shared/threads.ts";
 import { useStand } from "../shared/use-quiet.ts";
 import { NoSuchFile } from "./machine-files.tsx";
-import { StopThread } from "./stop-thread.tsx";
+import { StopThread, useStop } from "./stop-thread.tsx";
 import { ThreadAsks } from "./thread-asks.tsx";
+import { WithThreadMenu } from "./thread-menu.tsx";
 import { isPicture, Thumbnail } from "./thumbnail.tsx";
 
 /** How many of a thread's pictures and other files its row shows: all of them are in Context. */
@@ -34,7 +38,9 @@ export function ThreadRow({
 	asks,
 	isNew,
 	machine,
-	stops,
+	session,
+	rights,
+	onAct,
 	onOpen,
 	onFile,
 	url,
@@ -45,8 +51,11 @@ export function ThreadRow({
 	readonly isNew: boolean;
 	/** The machine it runs on, when that isn't the project's own. */
 	readonly machine: string | undefined;
-	/** The session, for a reader who may stop its threads. */
-	readonly stops: SessionId | undefined;
+	readonly session: SessionId;
+	/** What the reader may do with its threads. */
+	readonly rights: Rights;
+	/** Does one entry of its menu; Stop is the row's own. */
+	readonly onAct: (act: Exclude<ThreadAct, "stop">, thread: Thread) => void;
 	readonly onOpen: (conversation: ConversationKey) => void;
 	/** Opens a file it made; left out where the session shows without an area. */
 	readonly onFile: ((file: ProjectFile) => void) | undefined;
@@ -55,6 +64,7 @@ export function ThreadRow({
 }) {
 	const { t } = useMessages(messages);
 	const { stand } = useStand();
+	const stop = useStop(session, thread.conversation);
 	const failure = useFailureWords(thread.reason === undefined ? undefined : { reason: thread.reason });
 	const asking = thread.group === "needs" && asks.length > 0;
 	// Its question stands under the row, whole.
@@ -65,34 +75,60 @@ export function ThreadRow({
 	const chips = thread.pulls.length + others.length > 0 || machine !== undefined;
 	return (
 		<div className={styles.threadRow} data-projects-row-of={thread.conversation}>
-			<button
-				className={styles.thread}
-				data-projects-thread={thread.conversation}
-				onClick={() => onOpen(thread.conversation)}
-				type="button"
+			<WithThreadMenu
+				acts={threadActs(thread, isNew, rights)}
+				name={thread.name}
+				onAct={(act) => (act === "stop" ? stop.press() : onAct(act, thread))}
+				quick={
+					thread.group === "ready" && !thread.busy && rights.archive ? (
+						<Button
+							aria-label={t("resolveThread", thread.name)}
+							className={styles.threadResolve}
+							data-projects-resolve-row=""
+							density="compact"
+							hierarchy="tertiary"
+							iconStart={<CheckIcon />}
+							onClick={() => onAct("resolve", thread)}
+						>
+							{t("resolve")}
+						</Button>
+					) : null
+				}
+				stand={stand(thread)}
 			>
-				<span className={styles.threadMark}>
-					{thread.group === "working" || thread.group === "failed" ? (
-						<SessionMark status={thread.group} />
-					) : (
-						<StandMark stand={thread.group} />
+				<button
+					className={styles.thread}
+					data-projects-thread={thread.conversation}
+					onClick={() => onOpen(thread.conversation)}
+					type="button"
+				>
+					<span className={styles.threadMark}>
+						{thread.group === "working" || thread.group === "failed" ? (
+							<SessionMark status={thread.group} />
+						) : (
+							<StandMark stand={thread.group} />
+						)}
+					</span>
+					<span className={styles.threadName}>{thread.name}</span>
+					{isNew ? (
+						<span
+							aria-label={t("newActivity")}
+							className={styles.newDot}
+							data-projects-new-activity=""
+							role="img"
+						/>
+					) : thread.quiet !== undefined ? null : (
+						<TimeAgo at={thread.active} className={styles.threadTime} />
 					)}
-				</span>
-				<span className={styles.threadName}>{thread.name}</span>
-				{isNew ? (
-					<span aria-label={t("newActivity")} className={styles.newDot} data-projects-new-activity="" role="img" />
-				) : thread.quiet !== undefined ? null : (
-					<TimeAgo at={thread.active} className={styles.threadTime} />
-				)}
-				{line === undefined ? null : <span className={styles.threadLine}>{line}</span>}
-			</button>
+					{line === undefined ? null : <span className={styles.threadLine}>{line}</span>}
+				</button>
+			</WithThreadMenu>
+			{stop.error === undefined ? null : <ErrorLine text={stop.error} />}
 			{asking ? <ThreadAsks asks={asks} /> : null}
 			{thread.quiet === undefined ? null : (
 				<div className={styles.quiet} data-projects-quiet="">
 					<span>{stand(thread)}</span>
-					{stops === undefined ? null : (
-						<StopThread conversation={thread.conversation} name={thread.name} session={stops} />
-					)}
+					{rights.stop ? <StopThread name={thread.name} stop={stop} /> : null}
 				</div>
 			)}
 			{chips || pictures.length > 0 ? (

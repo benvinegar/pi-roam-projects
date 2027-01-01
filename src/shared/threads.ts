@@ -16,6 +16,8 @@ export type Thread = {
 	readonly conversation: ConversationKey;
 	readonly name: string;
 	readonly group: Group;
+	/** Whether a run of it is under way. */
+	readonly busy: boolean;
 	/** What it waits for, else its own note. */
 	readonly line: string | undefined;
 	/** Its steps, when it gave any. */
@@ -93,6 +95,7 @@ function threadOf(
 		conversation: row.conversation,
 		name: row.name,
 		group,
+		busy: row.run.kind === "busy",
 		quiet: unheard ? "unheard" : group === "working" ? quietMinutes(row, clock) : undefined,
 		line: (archived ? undefined : question) ?? notes[row.conversation]?.line,
 		plan: plans?.[row.conversation],

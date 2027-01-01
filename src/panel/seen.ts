@@ -30,6 +30,17 @@ export function useIsNew(session: SessionId): (thread: Thread) => boolean {
 	);
 }
 
+/** Marks a thread seen as it is now, or (`unread`) as one the person never opened: its dot is back. */
+export function useMarkSeen(
+	session: SessionId,
+): (thread: Pick<Thread, "conversation" | "at">, unread: boolean) => void {
+	const [, setSeen] = usePageSlot(SeenThreads, session);
+	return useCallback(
+		({ conversation, at }, unread) => setSeen((seen) => ({ ...seen, [conversation]: unread ? 0 : at })),
+		[setSeen],
+	);
+}
+
 /** Marks a thread seen up to `at`, as long as it is open. */
 export function useSee(session: SessionId, conversation: ConversationKey, at: EpochMs | undefined): void {
 	const [seen, setSeen] = usePageSlot(SeenThreads, session);
