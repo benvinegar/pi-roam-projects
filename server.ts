@@ -18,7 +18,6 @@ import { Gives, serveMarks, serveSelections, thingServer } from "@earendil-works
 import {
 	FILES_KEPT,
 	GOAL_MAX,
-	LISTED_MODELS_MAX,
 	Listed,
 	MEMORY_MAX,
 	Notes,
@@ -30,6 +29,7 @@ import {
 	Plans,
 	ProjectFile,
 	ProjectKind,
+	ProjectList,
 	ProjectSessions,
 	Projects,
 	PULLS_KEPT,
@@ -43,11 +43,12 @@ import {
 } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { sameModel } from "./src/agents/models.ts";
 import { outputsOnce, pullAddresses, watchedOnce } from "./src/pull-requests/address.ts";
 import { followed, isOlder, MISSED_MAX, newsOf, newWords, type PullNow, told } from "./src/pull-requests/news.ts";
 import { nextAsked, readPulls, wordOfWriter } from "./src/pull-requests/pulls.ts";
 import { serveWatch } from "./src/pull-requests/watch.ts";
+import { defaultsFor, serveDefaults } from "./src/settings/defaults.ts";
+import { changedModels, changedPlaces } from "./src/shared/changes-of-settings.ts";
 import { sameFile, samePin } from "./src/shared/items.ts";
 import { projectIn } from "./src/shared/one-project.ts";
 import { oneLine, withoutHidden } from "./src/shared/plain-text.ts";
@@ -118,8 +119,9 @@ const missed = new Map<string, number>();
 
 export default defineFacet((host) => {
 	serveMarks(host, [Listed]);
-	serveSelections(host, [ProjectSessions, SessionItems, Projects]);
+	serveSelections(host, [ProjectSessions, SessionItems, Projects, ProjectList]);
 	serveWatch(host);
+	serveDefaults(host);
 	thingServer(host, ProjectKind, {
 		values: [
 			Goal,
@@ -140,9 +142,14 @@ export default defineFacet((host) => {
 			Views,
 		],
 		// A session is one project. Two made in the same moment, or one moved in, are not caught: `firstProject` is for them.
-		making: async ({ workspace }, ctx) => {
+		making: async ({ thing, workspace }, ctx) => {
 			if ((await projectIn(workspace, ctx)) !== undefined)
 				throw forbidden("projects: this session is a project already", { message: messages.message("makeSecond") });
+			const defaults = await defaultsFor(workspace, ctx);
+			if (defaults === undefined) return;
+			await Places.start(thing, defaults.places, ctx);
+			await StoredThreadModels.start(thing, defaults.threadModels, ctx);
+			await Reacts.start(thing, defaults.reacts, ctx);
 		},
 		implement: ({ thing, workspace, caller, self }) => {
 			// An artifact's name comes from the artifact, for a caller who may see it; for anyone else it is left empty.
@@ -308,27 +315,15 @@ export default defineFacet((host) => {
 					return null;
 				},
 				setPlace: async ({ machine, place }, ctx) => {
-					if (place !== undefined && place.machine !== machine)
-						throw invalid("args", "projects: a place is of the machine it is set for");
-					await places.update((before) => {
-						const at = before.findIndex((one) => one.machine === machine);
-						if (place === undefined) return before.filter((one) => one.machine !== machine);
-						return at === -1 ? [...before, place] : before.with(at, place);
-					}, ctx);
+					await places.update((before) => changedPlaces(before, { machine, ...(place && { place }) }), ctx);
 					return null;
 				},
 				setReacts: async ({ reacts: on }, ctx) => {
 					await reacts.update(() => on, ctx);
 					return null;
 				},
-				setThreadModels: async ({ choose, add, remove }, ctx) => {
-					await threadModels.update((before) => {
-						const left = before.only.filter((model) => remove === undefined || !sameModel(model, remove));
-						const only = add === undefined || left.some((model) => sameModel(model, add)) ? left : [...left, add];
-						if (only.length > LISTED_MODELS_MAX)
-							throw forbidden(`projects: at most ${LISTED_MODELS_MAX} models can be listed: remove one first`);
-						return { choose: choose ?? before.choose, only };
-					}, ctx);
+				setThreadModels: async (change, ctx) => {
+					await threadModels.update((before) => changedModels(before, change), ctx);
 					return null;
 				},
 				pullNews: async (_args, ctx) => {

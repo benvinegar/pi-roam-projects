@@ -62,6 +62,14 @@ export const ThreadModels = obj({
 });
 export type ThreadModels = Static<typeof ThreadModels>;
 
+/** A change of `ThreadModels`: who chooses, a model put on the list, one taken off it; what isn't given stays. */
+export const ThreadModelsChange = obj({
+	choose: opt(oneOf("same", "any", "only")),
+	add: opt(ListedModel),
+	remove: opt(obj({ provider: MODEL_CHOICE_FIELDS.provider, model: MODEL_CHOICE_FIELDS.model })),
+});
+export type ThreadModelsChange = Static<typeof ThreadModelsChange>;
+
 /** Each thread's note by its conversation, and when the thread last wrote it or its plan. */
 export const Notes = map(obj({ line: str({ max: NOTE_MAX }), at: int<EpochMs>({ min: 0 }) }));
 
@@ -322,15 +330,7 @@ export const ProjectKind = ProjectKindV1.evolve((e) =>
 	e
 		.addState("threadModels", ThreadModels)
 		/** Chooses who chooses, puts a model on the list, or takes one off it; what isn't given stays. */
-		.addMethod(
-			"setThreadModels",
-			obj({
-				choose: opt(oneOf("same", "any", "only")),
-				add: opt(ListedModel),
-				remove: opt(obj({ provider: MODEL_CHOICE_FIELDS.provider, model: MODEL_CHOICE_FIELDS.model })),
-			}),
-			nul(),
-		)
+		.addMethod("setThreadModels", ThreadModelsChange, nul())
 		.changeTick("read", {
 			gives: [
 				"goal",
@@ -366,6 +366,57 @@ export const ProjectKind = ProjectKindV1.evolve((e) =>
 		}),
 );
 
+/** What new projects start with (`DefaultsKind`). */
+export const Defaults = obj({
+	/** Whether threads run on the machine the project itself works on. */
+	own: bool(),
+	/** The other machines, each with its home folder as it was when ticked. */
+	places: arr(Place),
+	threadModels: ThreadModels,
+	reacts: bool(),
+});
+export type Defaults = Static<typeof Defaults>;
+
+/** As a project starts while nobody set anything. */
+export const FIRST_DEFAULTS: Defaults = {
+	own: true,
+	places: [],
+	threadModels: { choose: "same", only: [] },
+	reacts: true,
+};
+
+/**
+ * The plugin's page in Pi's settings: the defaults of new projects, and a list of those there are. One per Pi, made by
+ * the plugin. Making a project copies the defaults, so changing them changes no project. Who may edit them is as with
+ * Pi's own session defaults, but never an agent.
+ */
+export const DefaultsKind = projectsPlugin.thing("defaults", {
+	version: 1,
+	appliesOnlyBelow: true,
+	state: { defaults: Defaults },
+	methods: {
+		/** Changes what is given; the rest stays. */
+		change: method(
+			obj({
+				own: opt(bool()),
+				places: opt(arr(obj({ machine: MachineId, place: opt(Place) }), { max: 20 })),
+				threadModels: opt(ThreadModelsChange),
+				reacts: opt(bool()),
+			}),
+		),
+	},
+	ticks: {
+		read: { label: messages.message("tickDefaultsRead"), for: "people", gives: ["defaults"], atLeast: viewer },
+		edit: {
+			label: messages.message("tickDefaultsEdit"),
+			for: "people",
+			gives: ["read", "change"],
+			atLeast: editor,
+		},
+	},
+	seed: { name: "Projects", input: {} },
+});
+
 /** A project's id. */
 export type ProjectId = IdOf<typeof ProjectKind>;
 
@@ -385,6 +436,13 @@ export const Projects = projectsPlugin.selection("projects", {
 	kinds: [ProjectKind],
 	depth: "everything",
 	sort: [{ by: "touchedAt", dir: "desc" }],
+});
+
+/** Every project below a place, by name: what the page in Pi's settings lists. */
+export const ProjectList = projectsPlugin.selection("list", {
+	kinds: [ProjectKind],
+	depth: "everything",
+	sort: [{ by: "name", dir: "asc" }],
 });
 
 /** Everything living in a session, the newest first: the page picks what people open (documents, widgets, boards). */

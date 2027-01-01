@@ -9,6 +9,7 @@ session's subagents. This is separate from Pi's own projects, which are folders 
 - [Pull requests](#pull-requests)
 - [Context](#context)
 - [Machines](#machines)
+- [Settings of all projects](#settings-of-all-projects)
 - [Custom views](#custom-views)
 - [What agents are told](#what-agents-are-told)
 - [Tools for agents](#tools-for-agents)
@@ -158,8 +159,8 @@ Adding a file doesn't copy it, and removing it from the project leaves the file 
 
 ## Machines
 
-Threads start only on the machines ticked behind the gear, under **Machines**. A new project has only its own machine ticked, and one that threads
-can start on always stays ticked: a machine removed from Pi doesn't count. Starting a thread on any other machine is
+Threads start only on the machines ticked behind the gear, under **Machines**. A new project has only its own machine ticked, unless the
+[defaults](#settings-of-all-projects) say otherwise, and one that threads can start on always stays ticked: a machine removed from Pi doesn't count. Starting a thread on any other machine is
 refused. So is moving one there: agents can't, and a thread can't move itself. A thread that runs on such a machine
 already goes on there. Its row says when that machine is offline, as soon as Pi
 itself finds it so: a connection that broke is noticed only when Pi has to make a new one.
@@ -178,6 +179,28 @@ to keep running.
 
 **Builds and tests in Boxery VMs** tells threads to use [Boxery](https://github.com/modem-dev/boxery) there. They are
 told to, not forced to. Boxery, `git` and `gh` must be set up on that machine.
+
+## Settings of all projects
+
+**Projects** in Pi's settings, among the **Things** of Global, lists every project you can open, also those you took off the
+sidebar. A row says what was changed in it, such as "2 machines", and opens the same settings as the project's gear. An
+archived project isn't there until you restore it.
+
+**Defaults** is what new projects start with: thread models, machines and pull requests. A project copies them when it is
+made, whichever way that is, and has its own from then on. So a change of the defaults changes no project there is. With
+nothing set, a new project is as before.
+
+| Machine | In a new project |
+| --- | --- |
+| The project's own | The one the project works on, in the project's folder. It is ticked from the start |
+| Any other you tick | Threads start in its home folder, until you choose one in the project |
+| One removed from Pi, or closed to the project's agents | Left out. If none is left, threads run on the project's own |
+
+Which folder and model a new project starts on is Pi's own setting, **Session defaults**; **Folder and model** leads there.
+
+The defaults are for the whole Pi. Who may change them is as with Session defaults: people with the role Editor or above in
+Global. Others there see them, and agents can't change them. Someone who has only a project shared with them, and no role
+in Global, doesn't get this page, but has the project's gear.
 
 ## Custom views
 

@@ -1,12 +1,12 @@
 // Which models threads run on: the orchestrator's, any it picks, or only those a person lists here.
 
 import { IconButton, Radio, SearchableDropdown, SelectionControlAndLabel, Text } from "@earendil-works/elanor-react";
-import type { SessionId } from "@earendil-works/pi-roam/v1";
+import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { ProviderRows } from "@earendil-works/pi-roam/v1/providers";
 import { AddIcon, CloseIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { useId } from "react";
-import { LISTED_MODELS_MAX, type ListedModel, type ThreadModels } from "../../contract.ts";
+import { LISTED_MODELS_MAX, type ListedModel, type ThreadModels, type ThreadModelsChange } from "../../contract.ts";
 import { messages } from "../../messages.ts";
 import { sameModel } from "../agents/models.ts";
 import styles from "../shared/projects.module.css";
@@ -14,25 +14,21 @@ import styles from "../shared/projects.module.css";
 const CHOICES = { same: "modelsSame", any: "modelsAny", only: "modelsOnly" } as const;
 type Choose = ThreadModels["choose"];
 
-/** A change of the choice, as `setThreadModels` takes it. */
-export type ModelsEdit = {
-	readonly choose?: Choose;
-	readonly add?: ListedModel;
-	readonly remove?: Pick<ListedModel, "provider" | "model">;
-};
+/** Whose models are on offer: a session's own agents', or those of a new session at a place. */
+export type ModelsAt = { readonly workspace: WorkspaceId; readonly agents: "own" | "new" };
 
 /** A model on offer, with what its provider is called. */
 type Offer = ListedModel & { readonly from: string };
 
 export function ThreadModelsChoice({
-	session,
+	at,
 	value,
 	change,
 }: {
-	readonly session: SessionId;
+	readonly at: ModelsAt;
 	readonly value: ThreadModels;
 	/** None: a reader who may only look. */
-	readonly change: ((edit: ModelsEdit) => void) | undefined;
+	readonly change: ((edit: ThreadModelsChange) => void) | undefined;
 }) {
 	const { t } = useMessages(messages);
 	const title = useId();
@@ -61,22 +57,22 @@ export function ThreadModelsChoice({
 					</SelectionControlAndLabel>
 				))}
 			</Radio.Group>
-			{value.choose === "only" ? <Listed change={change} only={value.only} session={session} /> : null}
+			{value.choose === "only" ? <Listed at={at} change={change} only={value.only} /> : null}
 		</section>
 	);
 }
 
 function Listed({
-	session,
+	at,
 	only,
 	change,
 }: {
-	readonly session: SessionId;
+	readonly at: ModelsAt;
 	readonly only: ThreadModels["only"];
-	readonly change: ((edit: ModelsEdit) => void) | undefined;
+	readonly change: ((edit: ThreadModelsChange) => void) | undefined;
 }) {
 	const { t } = useMessages(messages);
-	const hold = useSessionModels(session, "own");
+	const hold = useSessionModels(at.workspace, at.agents);
 	const offers = hold.kind === "ready" ? offersOf(hold.rows) : undefined;
 	const rows = only.map((model) => ({ model, offer: offers?.find((offer) => sameModel(offer, model)) }));
 	const none = offers !== undefined && rows.every(({ offer }) => offer === undefined);
