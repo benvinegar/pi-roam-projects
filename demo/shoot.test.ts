@@ -307,13 +307,6 @@ it("plays the project", { timeout: 600_000 }, async () => {
 		// A slim sidebar, and room for the panel's tabs.
 		await browser.drag("[data-coding-splitter]", SIDEBAR, 400);
 		await browser.drag("[data-pane-divider]", WINDOW.width - PANEL, 400);
-		/** The newest artifact first in sight: one added scrolls the others there on. */
-		const fromTheStart = async () => {
-			await browser.evaluate(
-				`document.querySelectorAll('[data-projects-panel] *').forEach((e) => { if (e.scrollLeft > 0) e.scrollLeft = 0; })`,
-			);
-			await pause(800);
-		};
 		await later(3);
 		await say(scene.ASK.crash);
 		await answered(1);
@@ -355,7 +348,6 @@ it("plays the project", { timeout: 600_000 }, async () => {
 		);
 		await pause(6000);
 		await browser.evaluate("document.activeElement.blur()");
-		await fromTheStart();
 		await shot("hero");
 		const open = async (name: string) => {
 			await browser.evaluate(
@@ -388,7 +380,6 @@ it("plays the project", { timeout: 600_000 }, async () => {
 		await s.size(WINDOW);
 		await say(scene.ASK.dashboard);
 		await answered(6);
-		await fromTheStart();
 		// The threads started together, one line of the conversation, and what pointing at it shows: from the request on.
 		const request = "[data-test-request]";
 		await browser.evaluate(`(() => {
@@ -424,7 +415,6 @@ it("plays the project", { timeout: 600_000 }, async () => {
 			await shot(name, { x: x + 2, y, width: width - 2, height }, wide);
 		};
 		// Asked and answered in the list, between the panel's tabs and the threads that go on.
-		await fromTheStart();
 		await inPanel("question", 580);
 		await open(scene.NAMES.crash);
 		await inPanel("checks", 664);

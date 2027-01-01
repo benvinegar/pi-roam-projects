@@ -149,7 +149,7 @@ function ReadInside({
 	const links = useLinks();
 	const agent = useSessionAgent(session, AGENT_READ);
 	const project = useProject(session, PROJECT_READ);
-	const items = useArtifacts(session);
+	const items = useArtifacts(session, false);
 	const open = agent.kind === "ready" ? agent.held.data.subagents.rows : undefined;
 	const href = (piece: readonly string[]) => links.href({ kind: "workspace", workspace: session }, inCoding(piece));
 	const held = project.kind === "ready" ? project.held : undefined;

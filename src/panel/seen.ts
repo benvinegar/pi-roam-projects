@@ -53,7 +53,8 @@ export function useSee(session: SessionId, conversation: ConversationKey, at: Ep
 /** When the person last opened each of the session's artifacts as it was, and the mark that they did. */
 export function useSeenItems(session: SessionId): readonly [Seen, (item: string, at: EpochMs) => void] {
 	const [seen, setSeen] = usePageSlot(SeenItems, session);
-	return [seen, (item, at) => setSeen({ ...seen, [item]: at })];
+	const see = useCallback((item: string, at: EpochMs) => setSeen((before) => ({ ...before, [item]: at })), [setSeen]);
+	return [seen, see];
 }
 
 /** Marks an artifact seen while a custom view shows it: as it was when the view opened, and when it closed. */

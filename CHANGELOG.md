@@ -10,6 +10,16 @@ write to.
 - Other plugins can show your projects on their pages, live, with their threads, pull requests and artifacts, and start a
   new one. They get only what you may see. [For other plugins](docs/for-plugins.md) says how.
 
+### Changed
+
+- **Artifacts no longer pile up in one endless row above the threads.** Two rows of them show, pinned ones first, then the
+  newest. **View all** opens the rest: a list with a search by name or kind, where each row opens its artifact and its menu
+  pins it or copies its link.
+
+### Fixed
+
+- Artifacts beyond the newest fifty or so were missing from **Artifacts** and from **Files** in Context. All are there now.
+
 ## [0.10.0]
 
 ### Added

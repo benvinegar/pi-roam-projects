@@ -46,6 +46,13 @@ need:
 | Idle | Done or stopped, with nothing for you |
 | Resolved | Put away with **Resolve**; **Reopen** brings it back |
 
+Artifacts take two rows at most: four in a narrow panel and on a phone, six or eight in a
+wider one. Pinned ones come first,
+in the first row only, so that the newest always show too. With more than fit, **View all** says how many there are and opens
+them as a list, the newest first. Its search looks at names and kinds: "board" finds every board. A press opens an artifact.
+Right-click one, or press its **⋯**, to pin it, to unpin it or to copy its link. Until you go back with the arrow, the search
+and your place in the list stay, also while you look at an artifact.
+
 What was said of a thread holds until it gets new work, or until its last open pull request is merged or closed. When a
 thread reports, the orchestrator is told to resolve it or to say where it stands. Once it says that there is nothing for
 you, an open pull request alone doesn't bring the thread back: that takes the thread's own word, or news of the pull
@@ -215,7 +222,7 @@ project's, **Ask Pi** starts a request for a new one in the composer. The view's
 removes the view, which never deletes the artifact. Everyone in the project sees the same views, twelve at most.
 
 A widget is a page with scripts of its own, so it runs only once you opened it: press its card, the view's tab or
-**Open**. Until then a card or a view shows its icon. A view opens by itself in the version you last had open, and waits
+**Open**. Until then a card, a row or a view shows its icon. A view opens by itself in the version you last had open, and waits
 for a press when the widget was changed since. An artifact of another plugin's kind waits for one after each load of the
 page. Documents and boards show at once.
 

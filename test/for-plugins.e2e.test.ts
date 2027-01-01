@@ -194,7 +194,10 @@ it("gives another plugin's page the projects, and every change of them", async (
 
 	// A new one.
 	await page!.open(APP);
-	await browser.settled("[data-overview-project] + button");
+	// The threads come after the names and push the button down: pressed before, the press would miss it.
+	await browser.wait(
+		"document.querySelectorAll('[data-overview-thread]').length === 3 && document.querySelector('[data-overview-artifact]') !== null",
+	);
 	await browser.click("[data-overview] button");
 	await browser.settled('input[aria-label="Project name"]');
 	await browser.type('input[aria-label="Project name"]', "Posters");
