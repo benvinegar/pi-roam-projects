@@ -13,7 +13,8 @@ import { pullNow } from "../src/pull-requests/pulls.ts";
 import { pullsIn } from "../src/pull-requests/pulls-in.ts";
 import { firstProject } from "../src/shared/one-project.ts";
 import { isUnheard, noteUnheard, quietMinutes, seenIn } from "../src/shared/quiet.ts";
-import { isWorking, pullGroups, threadGroups } from "../src/shared/threads.ts";
+import { reviewedNow } from "../src/shared/standing.ts";
+import { elsewhere, isWorking, pullGroups, threadGroups } from "../src/shared/threads.ts";
 
 const row = (key: string, name: string, run: SubagentRow["run"], at: number): SubagentRow => ({
 	conversation: key as ConversationKey,
@@ -247,13 +248,13 @@ it("counts the project's own machine as the only one ticked until the person cha
 		["This device", "w"],
 		["nowhere", "d"],
 	] as const) {
-		assert.match(notOwn(asked, own, machines) ?? "", /only on its own machine[\s\S]*Machines tab/);
+		assert.match(notOwn(asked, own, machines) ?? "", /only on its own machine[\s\S]*under Machines/);
 		assert.match(notOwn(asked, own, machines) ?? "", new RegExp(`machine: "${own}"`));
 	}
 	// Removed from Pi, or none: no other takes its place by itself.
 	for (const own of ["gone", undefined])
 		for (const asked of ["gone", "d", "workshop"])
-			assert.match(notOwn(asked, own, machines) ?? "", /isn't in Pi[\s\S]*Machines tab/);
+			assert.match(notOwn(asked, own, machines) ?? "", /isn't in Pi[\s\S]*under Machines/);
 });
 
 it("tells the orchestrator of an untouched project to stay on its own machine, and nobody else", () => {
@@ -268,7 +269,7 @@ it("tells the orchestrator of an untouched project to stay on its own machine, a
 		files: [],
 	};
 	const told = promptOf("orchestrator", context, tools);
-	assert.match(told, /only on this project's own machine[\s\S]*`location: home`[\s\S]*Machines tab/);
+	assert.match(told, /only on this project's own machine[\s\S]*`location: home`[\s\S]*under Machines/);
 	assert.doesNotMatch(told, /The person chose where threads run/);
 	assert.match(promptOf("orchestrator", { ...context, own: undefined }, tools), /works on no machine/);
 	assert.doesNotMatch(promptOf("thread", context, tools), /own machine/);
@@ -374,4 +375,81 @@ it("tells how long a thread at work has been quiet, and which was never heard of
 	assert.deepEqual([...seenIn(session)], [["6", 1]], "from when it was first seen");
 	noteUnheard(session, [row("6", "Just started", { kind: "busy" }, 4)], 5);
 	assert.deepEqual([...seenIn(session)], []);
+});
+
+it("names a thread's machine where it isn't the project's own, and says when it is offline", () => {
+	const known = [
+		{ machine: "a", name: "This device", status: "ready" },
+		{ machine: "b", name: "workshop", status: "unavailable" },
+	] as const;
+	assert.equal(elsewhere({ machine: "a" }, "a", known), undefined);
+	assert.deepEqual(elsewhere({ machine: "b" }, "a", known), { name: "workshop", offline: true });
+	assert.deepEqual(elsewhere({ machine: "a" }, "b", known), { name: "This device", offline: false });
+	assert.equal(elsewhere({ machine: "gone" }, "a", known), undefined);
+	assert.equal(elsewhere({ machine: undefined }, "a", known), undefined);
+});
+
+it("leaves an open pull request out of the review once the orchestrator said so, and hides nothing else", () => {
+	const url = "https://github.com/acme/films/pull/1";
+	const pulls = { [url]: { is: { state: "open", checks: "passed", title: "" } as const, at: 1 as EpochMs } };
+	const made = { files: [], pulls: [url] };
+	const settled = { 2: 1, 3: 1, 4: 1, 5: 1 } as never;
+	const groupOf = (name: string, outputs: object) =>
+		[...threadGroups({ ...source, outputs: outputs as never, pulls, settled })].find(([, threads]) =>
+			threads.some((thread) => thread.name === name),
+		)?.[0];
+	assert.equal(groupOf("Test terminals", { 4: made }), "idle");
+	assert.equal(groupOf("Test terminals", { 4: { ...made, status: "waiting" } }), "waiting");
+	assert.equal(groupOf("Export comments", { 3: made }), "needs");
+	assert.equal(groupOf("Write docs", { 5: made }), "failed");
+	assert.equal(groupOf("Render threads", { 2: made }), "working");
+});
+
+it("ends a thread's review with its last open pull request, unless it said since that it is ready", () => {
+	const [one, two] = [1, 2].map((number) => `https://github.com/acme/films/pull/${number}`) as [string, string];
+	const pulls = (first: string, second: string) =>
+		Object.fromEntries(
+			[
+				[one, first],
+				[two, second],
+			].map(([url, state]) => [url, { is: { state, checks: "none", title: "" }, at: 1 }]),
+		) as never;
+	const over = (before: [string, string], now: [string, string], at: number, status = "ready") =>
+		reviewedNow(
+			{ 4: { status, files: [], pulls: [one, two] } } as never,
+			{ 4: { line: "Done", at } } as never,
+			pulls(...before),
+			pulls(...now),
+			() => "2026-01-02T00:00:00Z",
+		);
+	const closed = Date.parse("2026-01-02T00:00:00Z");
+	assert.deepEqual(over(["merged", "open"], ["merged", "merged"], closed - 1), ["4"]);
+	assert.deepEqual(over(["draft", "open"], ["closed", "merged"], closed - 1), ["4"]);
+	assert.deepEqual(over(["open", "open"], ["merged", "open"], closed - 1), [], "one is still open");
+	assert.deepEqual(over(["merged", "merged"], ["merged", "merged"], closed - 1), [], "nothing closed just now");
+	assert.deepEqual(over(["merged", "open"], ["merged", "merged"], closed + 1), [], "it said so after that");
+	assert.deepEqual(over(["merged", "open"], ["merged", "merged"], closed - 1, "waiting"), []);
+	assert.deepEqual(over(["unknown", "unknown"], ["merged", "merged"], closed - 1), [], "never seen open");
+});
+
+it("tells the orchestrator to settle threads, and a thread to say ready only for the person's sake", () => {
+	const nothing = {
+		instructions: "",
+		memory: "",
+		places: [],
+		own: undefined,
+		vm: false,
+		models: SAME,
+		pins: [],
+		files: [],
+	};
+	const main = promptOf("orchestrator", nothing, tools);
+	assert.match(main, /Settle a thread on every report, before you end your turn\./);
+	assert.match(main, /resolve it with stop and `archive: true`/);
+	assert.match(main, /say where it stands with note, `\{ thread, status \}`: "waiting".*"ready" only when.*"idle"/);
+	assert.match(main, /settle the other threads too whose last open point it was/);
+	assert.match(main, /the person's to-do list, not a record of finished runs/);
+	const thread = promptOf("thread", nothing, tools);
+	assert.match(thread, /`status: "ready"` only when the person should look at something or decide/);
+	assert.doesNotMatch(thread, /Settle a thread|\{ thread, status \}/);
 });

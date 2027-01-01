@@ -133,8 +133,8 @@ function Feed({
 const inCoding = (piece: readonly string[]) => ({ kind: "app", app: CodingApp, piece }) as const;
 
 const AGENT_READ = ["subagents"] as const;
-const PROJECT_READ = ["notes", "outputs", "pulls"] as const;
-const NO_NOTES = { notes: {}, outputs: {}, pulls: {} };
+const PROJECT_READ = ["notes", "outputs", "pulls", "settled"] as const;
+const NO_NOTES = { notes: {}, outputs: {}, pulls: {}, settled: {} };
 
 /** Reads one project's threads and artifacts and tells them, each time they are others. Draws nothing. */
 function ReadInside({

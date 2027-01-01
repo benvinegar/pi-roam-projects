@@ -7,10 +7,9 @@ import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { plugin } from "@earendil-works/pi-roam/v1/web";
 import type { ReactNode } from "react";
 
-/** What the panel shows: the list (none), the project's context, machines or settings, a custom view, or one thread. */
+/** What the panel shows: the list (none), the project's context or settings, a custom view, or one thread. */
 export type ThreadsSpot =
 	| { readonly kind: "context" }
-	| { readonly kind: "machines" }
 	| { readonly kind: "settings" }
 	| { readonly kind: "view"; readonly view: string }
 	| { readonly kind: "thread"; readonly conversation: ConversationKey }

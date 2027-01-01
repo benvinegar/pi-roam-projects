@@ -36,6 +36,7 @@ import {
 	type PullState,
 	Pulls,
 	SessionItems,
+	Settled,
 	ThreadModels,
 	VIEWS_KEPT,
 	View,
@@ -52,6 +53,7 @@ import { sameFile, samePin } from "./src/shared/items.ts";
 import { projectIn } from "./src/shared/one-project.ts";
 import { oneLine, withoutHidden } from "./src/shared/plain-text.ts";
 import { planned } from "./src/shared/plan.ts";
+import { reviewedNow, withoutStatus } from "./src/shared/standing.ts";
 
 /** How many threads' notes a project keeps, the newest: a long project's old ones go. */
 const NOTES_KEPT = 200;
@@ -74,6 +76,8 @@ const StoredOutputs = projectsPlugin.thingValue(ProjectKind, "outputs", { versio
 
 /** What 0.8.0 read of any pull request, whoever wrote it. Nobody reads it any more; it goes with the project. */
 const OldPulls = projectsPlugin.thingValue(ProjectKind, "pulls", { version: 1, schema: Pulls, empty: {} });
+
+const StoredSettled = projectsPlugin.thingValue(ProjectKind, "settled", { version: 1, schema: Settled, empty: {} });
 
 const StoredPulls = projectsPlugin.thingValue(ProjectKind, "own-pulls", { version: 1, schema: Pulls, empty: {} });
 
@@ -128,6 +132,7 @@ export default defineFacet((host) => {
 			Files,
 			Pins,
 			StoredOutputs,
+			StoredSettled,
 			OldPulls,
 			StoredPulls,
 			Memory,
@@ -154,6 +159,7 @@ export default defineFacet((host) => {
 			const files = Files.at(self, thing);
 			const pins = Pins.at(self, thing);
 			const outputs = StoredOutputs.at(self, thing);
+			const settled = StoredSettled.at(self, thing);
 			const pulls = StoredPulls.at(self, thing);
 			const memory = Memory.at(self, thing);
 			const reacts = Reacts.at(self, thing);
@@ -185,8 +191,31 @@ export default defineFacet((host) => {
 					const { [conversation]: _, ...others } = all;
 					return Object.fromEntries([...Object.entries(others), [conversation, next]].slice(-NOTES_KEPT));
 				}, ctx);
+			/** What was settled of a thread no longer holds. */
+			const unsettle = async (conversation: string, ctx: Parameters<typeof outputs.update>[1]) => {
+				if (settled.value.value[conversation] === undefined) return;
+				await settled.update(({ [conversation]: _, ...others }) => others, ctx);
+			};
+			/** Keeps what GitHub said, and takes threads off the review whose last open pull request it closed. */
+			const keepPulls = async (
+				to: (before: Pulls) => Pulls,
+				read: ReadonlyMap<string, PullNow>,
+				ctx: Parameters<typeof outputs.update>[1],
+			) => {
+				const before = pulls.value.value;
+				await pulls.update(to, ctx);
+				const over = reviewedNow(
+					outputsOnce(outputs.value.value),
+					notes.value.value,
+					before,
+					pulls.value.value,
+					(url) => read.get(url)?.closed,
+				);
+				for (const conversation of over) await change(conversation, withoutStatus, ctx);
+			};
 			return {
 				outputs: () => self.derive([outputs.value], ([all]) => outputsOnce(all)),
+				settled: () => settled.value,
 				pulls: () => pulls.value,
 				memory: () => memory.value,
 				reacts: () => reacts.value,
@@ -218,9 +247,33 @@ export default defineFacet((host) => {
 					await notes.update((before) => newest({ ...before, [conversation]: { line: said, at } }), ctx);
 					await change(
 						conversation,
-						({ files, pulls }) => ({ files, pulls, ...(status === undefined ? {} : { status }) }),
+						(before) => ({ ...withoutStatus(before), ...(status === undefined ? {} : { status }) }),
 						ctx,
 					);
+					if (status === "ready") await unsettle(conversation, ctx);
+					return null;
+				},
+				setStanding: async ({ conversation, status, line }, ctx) => {
+					const at = Date.now() as EpochMs;
+					const said = line === undefined ? notes.value.value[conversation]?.line : saying(line);
+					if (said !== undefined)
+						await notes.update((before) => newest({ ...before, [conversation]: { line: said, at } }), ctx);
+					await change(
+						conversation,
+						(before) => ({ ...withoutStatus(before), ...(status === "idle" ? {} : { status }) }),
+						ctx,
+					);
+					if (status !== "idle") await unsettle(conversation, ctx);
+					else
+						await settled.update((before) => {
+							const { [conversation]: _, ...others } = before;
+							return Object.fromEntries([...Object.entries(others), [conversation, at]].slice(-NOTES_KEPT));
+						}, ctx);
+					return null;
+				},
+				workBegan: async ({ conversation }, ctx) => {
+					if (outputs.value.value[conversation]?.status !== undefined)
+						await change(conversation, withoutStatus, ctx);
 					return null;
 				},
 				setPlan: async ({ conversation, steps, done }, ctx) => {
@@ -353,7 +406,7 @@ export default defineFacet((host) => {
 						);
 					}
 					const at = Date.now() as EpochMs;
-					await pulls.update((before) => ({ ...before, ...asked(before, now, at) }), ctx);
+					await keepPulls((before) => ({ ...before, ...asked(before, now, at) }), now, ctx);
 					const news = [...now].map(async ([url, is]) => {
 						const before = watch.value.value[url];
 						if (before === undefined) return [];
@@ -365,6 +418,7 @@ export default defineFacet((host) => {
 				},
 				newsTold: async ({ news }, ctx) => {
 					const { url, kind, wake } = news;
+					await unsettle(news.conversation, ctx);
 					if (kind === "said")
 						await heard.update((before) => {
 							const watched = Object.entries(before).filter(([one]) => watch.value.value[one] !== undefined);
@@ -389,10 +443,14 @@ export default defineFacet((host) => {
 					refreshing.add(thing);
 					try {
 						const read = await readPulls(nextAsked(due, askedAt));
-						await pulls.update((before) => {
-							const kept = Object.entries(before).filter(([url]) => named.has(url));
-							return { ...Object.fromEntries(kept), ...asked(before, read, now) };
-						}, ctx);
+						await keepPulls(
+							(before) => {
+								const kept = Object.entries(before).filter(([url]) => named.has(url));
+								return { ...Object.fromEntries(kept), ...asked(before, read, now) };
+							},
+							read,
+							ctx,
+						);
 					} finally {
 						refreshing.delete(thing);
 					}

@@ -157,6 +157,23 @@ it("gives another plugin's page the projects, and every change of them", async (
 		},
 	});
 
+	// Settled, a thread is ready no more, though its pull request is open: as in the panel.
+	const conversation = await world.thread("Export comments");
+	await world.asServer(async (ctx) => {
+		await withTicks(await world.project(ctx), "write")!.setStanding({ conversation, status: "idle" }, ctx);
+	});
+	await shows({
+		Films: {
+			...BEFORE,
+			waiting: "0",
+			threads: [
+				"working: Draw the clips Drawing the second clip",
+				"idle: Pick a name",
+				"idle: Export comments The export works #7 open",
+			],
+		},
+	});
+
 	// Its addresses lead into the project, from another app.
 	const press = (text: string) =>
 		browser.evaluate(

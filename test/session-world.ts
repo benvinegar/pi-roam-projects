@@ -49,7 +49,7 @@ export type Came = {
 	readonly name: string;
 	readonly outcome?: string;
 	readonly text: string;
-	/** What the plugin told before a report: what came into that run. */
+	/** What the plugin told before a report: what came into that run, without the reminder to settle the thread. */
 	readonly came?: string;
 };
 
@@ -107,6 +107,7 @@ const spawn = (name, task) => tools.pi__subagents__tools__spawn({ name, task });
 const send = (to, message) => tools.pi__subagents__tools__send({ to, message });
 const ask = (question, choices) => tools.pi__things__workspace__ask({ question, ...(choices ? { choices } : {}) });
 const sign = (name) => tools.bash({ command: "touch ${base}/" + name });
+const given = async (name) => (await tools.bash({ command: "ls ${base}" })).output.split("\\n").includes(name);
 ${body}`,
 			}),
 		go: (sign: string) => writeFile(join(base, sign), ""),
@@ -367,6 +368,9 @@ export const finals = (view: ConversationView) =>
 			: [];
 	});
 
+/** The reminder that ends what is told before a report (`settleWords`). */
+const SETTLE = /(^|\n)Thread [^\n]* reports next\. [^\n]* Settle it before you end your turn\.$/;
+
 function cameIn(view: ConversationView): readonly Came[] {
 	const told = new Map<string, string>();
 	return view.entries.flatMap((entry: EntryRecord): Came[] => {
@@ -382,9 +386,9 @@ function cameIn(view: ConversationView): readonly Came[] {
 			return [{ from: "heard", name: "", text }];
 		}
 		if (author.kind !== "subagent") return [{ from: author.kind, name: author.name, text }];
-		const came = told.get(author.conversation);
+		const came = told.get(author.conversation)?.replace(SETTLE, "");
 		told.delete(author.conversation);
 		const { kind: from, name, outcome } = author;
-		return [{ from, name, outcome, text, ...(came === undefined ? {} : { came }) }];
+		return [{ from, name, outcome, text, ...(came === undefined || came === "" ? {} : { came }) }];
 	});
 }

@@ -475,7 +475,7 @@ it("refuses a thread on a machine the person didn't tick", async () => {
 	await browser.enter();
 	await browser.click('[data-projects-panel] [aria-pressed="false"]');
 	await browser.wait("document.querySelector('[data-projects-text=\"memory\"]')?.value.includes('chose where')");
-	await browser.click('[data-projects-tab="machines"]');
+	await browser.click("[data-projects-gear]");
 	await browser.settled('[data-projects-place="workshop"]');
 	// That machine isn't this Pi's: it can still be unticked.
 	await browser.wait(
@@ -492,18 +492,25 @@ it("refuses a thread on a machine the person didn't tick", async () => {
 	await shot("8-machines");
 	await browser.click('[data-projects-place="workshop"] label');
 	await browser.wait("document.querySelector('[data-projects-place=\"workshop\"]') === null");
-	await browser.wait(
-		`document.querySelector('${here} [data-projects-last]')?.textContent.includes('at least one machine')`,
-	);
+	// Nobody asks why the only one there is stays.
+	assert.equal(await browser.evaluate("document.querySelector('[data-projects-last]')"), null);
 	await shot("8b-last-machine");
 	await browser.wait(`document.querySelector('${here} [role="checkbox"]').getAttribute('aria-disabled') === 'true'`);
-	// The tab has an address of its own, and the machines are in it alone: the gear keeps the other settings.
+	// The settings have an address of their own, and hold everything. The Machines tab that was leads to the threads.
 	await browser.reload();
-	await browser.settled(`[data-projects-machines] ${here} [data-projects-vms]`);
-	await browser.click("[data-projects-gear]");
-	await browser.settled("[data-projects-settings] [data-projects-reacts]");
-	assert.equal(await browser.evaluate("document.querySelector('[data-projects-place]')"), null);
+	await browser.settled(`[data-projects-settings] ${here} [data-projects-vms]`);
+	assert.equal(
+		await browser.evaluate(
+			"[...document.querySelectorAll('[data-projects-settings] h3')].map((e) => e.textContent).join()",
+		),
+		"Thread models,Machines,Pull requests",
+	);
 	await shot("9-settings");
+	const address = await browser.evaluate<string>("location.pathname + location.search");
+	assert.match(address, /settings/);
+	await page.open(address.replace("settings", "machines"));
+	await browser.settled('[data-projects-tab="threads"][aria-pressed="true"]');
+	assert.equal(await browser.evaluate("document.querySelector('[data-projects-tab=\"machines\"]')"), null);
 	assert.deepEqual(browser.errors, []);
 });
 

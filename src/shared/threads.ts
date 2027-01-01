@@ -3,7 +3,7 @@
 import { type EpochMs, matchesWords } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey, ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import type { SubagentRow } from "@earendil-works/pi-roam/v1/sessions";
-import type { Notes, Outputs, Plan, Plans, ProjectFile, PullState, Pulls } from "../../contract.ts";
+import type { Notes, Outputs, Plan, Plans, ProjectFile, PullState, Pulls, Settled } from "../../contract.ts";
 import type { ThreadState } from "../../contract.web.ts";
 import { activeAt, type Clock, isUnheard, NO_CLOCK, quietMinutes } from "./quiet.ts";
 
@@ -50,6 +50,7 @@ export type ThreadSource = {
 	readonly plans?: Plans;
 	readonly outputs: Outputs;
 	readonly pulls: Pulls;
+	readonly settled?: Settled;
 	/** The question each conversation waits on a person for. */
 	readonly questions: ReadonlyMap<string, string>;
 	/** The time quiet threads are told by; none: none is. */
@@ -84,13 +85,18 @@ export function threadIn(source: ThreadSource, conversation: ConversationKey): T
 
 function threadOf(
 	row: SubagentRow,
-	{ notes, plans, outputs, pulls, questions, clock = NO_CLOCK }: ThreadSource,
+	{ notes, plans, outputs, pulls, settled, questions, clock = NO_CLOCK }: ThreadSource,
 	archived: boolean,
 ): Thread {
 	const question = questions.get(row.conversation);
 	const output = outputs[row.conversation];
 	const own = (output?.pulls ?? []).map((url) => ({ url, number: url.split("/").at(-1) ?? "", is: pulls[url]?.is }));
-	const group = archived ? "resolved" : question !== undefined ? "needs" : restGroup(row, output?.status, own, clock);
+	const isOpenForReview = settled?.[row.conversation] === undefined && own.some(({ is }) => is?.state === "open");
+	const group = archived
+		? "resolved"
+		: question !== undefined
+			? "needs"
+			: restGroup(row, output?.status, isOpenForReview, clock);
 	const unheard = group === "idle" && isUnheard(row, clock);
 	return {
 		files: (output?.files ?? []).toReversed(),
@@ -112,18 +118,13 @@ function threadOf(
 }
 
 /**
- * A resting thread's group: what it says, else ready while a pull request of its own is open for review. What its run
- * came to goes first.
+ * A resting thread's group: what was said of it, else ready while a pull request of its own is open for review, unless
+ * the orchestrator said that there is nothing in it for a person. What its run came to goes first.
  */
-function restGroup(
-	row: SubagentRow,
-	status: Outputs[string]["status"],
-	pulls: readonly ThreadPull[],
-	clock: Clock,
-): Group {
+function restGroup(row: SubagentRow, status: Outputs[string]["status"], isOpenForReview: boolean, clock: Clock): Group {
 	const group = runGroup(row, clock);
 	if (group !== "idle") return group;
-	return status ?? (pulls.some(({ is }) => is?.state === "open") ? "ready" : "idle");
+	return status ?? (isOpenForReview ? "ready" : "idle");
 }
 
 /** Whether a thread is at work now. */
@@ -151,4 +152,14 @@ export function pullGroups(pulls: readonly ThreadPull[]): readonly PullGroup[] {
 		if (those.length === 0) return [];
 		return those.length <= PULLS_NAMED ? those.map((pull) => ({ state, pulls: [pull] })) : [{ state, pulls: those }];
 	});
+}
+
+/** The machine a thread runs on where that isn't the project's `own`, and whether Pi, whose list `known` is, finds it offline. */
+export function elsewhere(
+	{ machine }: Pick<Thread, "machine">,
+	own: string | undefined,
+	known: readonly { readonly machine: string; readonly name: string; readonly status: "ready" | "unavailable" }[],
+): { readonly name: string; readonly offline: boolean } | undefined {
+	const row = machine === own ? undefined : known.find((each) => each.machine === machine);
+	return row === undefined ? undefined : { name: row.name, offline: row.status === "unavailable" };
 }
