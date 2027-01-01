@@ -8,6 +8,8 @@ If you've used [projects in Claude Code](https://code.claude.com/docs/en/claude-
 
 ![A project in Pi Roam: the chat on the left, and on the right a panel with its threads, one of them waiting for an answer and one ready for review.](docs/images/hero.png)
 
+*Chat with the project's agent on the left. Its threads and artifacts are on the right.*
+
 ## Install
 
 In Pi Roam, open **Coding**, press the gear at the bottom of the sidebar and choose **Plugins**. Press **Add plugin**, enter this, then **Look up** and **Install**:
@@ -36,11 +38,17 @@ To turn a session into a project, open **Project** from its **+** menu.
 
 ![The Context tab: the project's instructions, its memory, pinned files, and everything else added to it.](docs/images/context.png)
 
+*Instructions come from you, memory from the agents.*
+
 Write instructions once and every agent in the project gets them. Agents add what they learn to the project's memory, which you can edit. Pin the files they should read first.
 
 ### Threads
 
 Each thread works on one thing, in its own conversation. You can open it and reply. If it has a question, the project gets an amber dot in the sidebar.
+
+![Four threads in the chat, listed on a card: one is waiting for an answer and three are working, each with a line on how far it is.](docs/images/card.png)
+
+*Point at the threads in the chat to see how each is doing.*
 
 Threads that change code are told to use their own git worktree, in `~/.pi-projects`.
 
@@ -52,9 +60,17 @@ Pull requests show up under the thread that opened them. If checks fail, there's
 
 Documents, widgets and boards made in the project are listed in the panel. Any of them can have its own tab, like a release dashboard.
 
+![A release dashboard in its own tab: nine days left, the steps done for each piece of work, and a battery chart.](docs/images/dashboard.png)
+
+*A widget the agent made, pinned as a tab called Progress.*
+
 ### Machines
 
 Threads run on the project's machine. Tick others to use those too.
+
+![The Machines tab with two machines ticked, beside a list of threads that shows which ones run on the second machine.](docs/images/machines.png)
+
+*Threads on another machine show its name.*
 
 ## Before you use it
 
