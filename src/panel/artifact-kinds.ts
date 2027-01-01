@@ -5,7 +5,9 @@
 import { idOf, type ThingId } from "@earendil-works/pi-roam/v1";
 import { WidgetKind } from "@earendil-works/pi-roam/v1/html-widgets";
 
-const PLAIN: ReadonlySet<string> = new Set(["pi.markdown-documents.document", "pi.canvas.board"]);
+export const BOARD = "pi.canvas.board";
+
+const PLAIN: ReadonlySet<string> = new Set(["pi.markdown-documents.document", BOARD]);
 
 /** Whether an artifact of `kind` only shows what is in it, so that it may be drawn without having been opened. */
 export const isPlain = (kind: string): boolean => PLAIN.has(kind);

@@ -12,7 +12,7 @@ import styles from "../shared/projects.module.css";
 import { useViewName } from "./custom-view.tsx";
 
 /** What the panel shows besides a thread: a tab, or the settings. */
-export type PanelSpot = Exclude<ThreadsSpot, { readonly kind: "thread" }>;
+export type PanelSpot = Exclude<ThreadsSpot, { readonly kind: "thread" | "artifacts" }>;
 
 export function PanelTabs({
 	session,

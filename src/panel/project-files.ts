@@ -3,13 +3,13 @@
 
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import { type FileEntry, Files, FolderListing } from "@earendil-works/pi-roam/v1/files";
-import { useAction, useHeld, useRegistry, useScreenId, useSelection } from "@earendil-works/pi-roam/v1/web";
-import { ThingPages } from "@earendil-works/pi-roam/v1/web/kit";
+import { useAction, useHeld, useScreenId } from "@earendil-works/pi-roam/v1/web";
 import { useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { type Pin, type ProjectFile, SessionItems } from "../../contract.ts";
+import type { Pin, ProjectFile } from "../../contract.ts";
 import { fileKey, fileName, type Item, sameFile, thingKey } from "../shared/items.ts";
 import { useMachineFiles } from "./machine-files.tsx";
+import { useArtifacts } from "./use-artifacts.ts";
 
 const HOME = ["home"] as const;
 const LISTING = ["entries", "status"] as const;
@@ -35,8 +35,7 @@ export function useProjectFiles(session: SessionId, files: readonly ProjectFile[
 		LISTING,
 	);
 	const listing = listingHold.kind === "ready" ? listingHold.held : undefined;
-	const things = useSelection(SessionItems, { workspace: session });
-	const pages = useRegistry(ThingPages);
+	const things = useArtifacts(session);
 
 	// The added and pinned paths on the project's machine, each asked for once per read.
 	const added = useMemo(() => {
@@ -97,9 +96,7 @@ export function useProjectFiles(session: SessionId, files: readonly ProjectFile[
 			}
 		if (things.kind === "ready")
 			for (const row of things.rows) {
-				const page = pages?.get(row.kind)?.value;
-				if (page === undefined || page.views.length === 0 || page.configuration === true) continue;
-				// Every row of this Selection is a thing: its kind has a thing's page.
+				// Every row of this list has a thing's page, so it is a thing.
 				const thing = row.row as Extract<Item, { kind: "thing" }>["thing"];
 				all.push({
 					key: thingKey(thing),
@@ -112,7 +109,7 @@ export function useProjectFiles(session: SessionId, files: readonly ProjectFile[
 				});
 			}
 		return all;
-	}, [where, home, scratch, added, files, reads, listing?.data.entries, things, pages]);
+	}, [where, home, scratch, added, files, reads, listing?.data.entries, things]);
 	const status = listing?.data.status;
 	return {
 		items,

@@ -1,5 +1,5 @@
 // The project panel of a project's session: what it published and its threads by what they need, one thread's
-// conversation with its composer in the same place, the project's context, its settings, or a custom view. The threads are the session's subagents,
+// conversation with its composer in the same place, all its artifacts, its context, its settings, or a custom view. The threads are the session's subagents,
 // read from its agent thing on the server: showing the list never wakes the session's worker.
 
 import { Button, IconButton, Text } from "@earendil-works/elanor-react";
@@ -41,6 +41,7 @@ import { openPulls, type ThreadAct } from "../shared/thread-acts.ts";
 import { elsewhere, GROUPS, type Group, type Thread, threadGroups } from "../shared/threads.ts";
 import { useClock } from "../shared/use-quiet.ts";
 import { type Asks, useWaiting, type Waiting } from "../shared/waiting.ts";
+import { AllArtifacts } from "./all-artifacts.tsx";
 import { Artifacts } from "./artifacts.tsx";
 import { ContextView } from "./context-view.tsx";
 import { CustomView, PickArtifact, RenameView } from "./custom-view.tsx";
@@ -57,13 +58,13 @@ import { SettingsView } from "./settings-view.tsx";
 import { useThreadHref } from "./thread-menu.tsx";
 import { ThreadRow } from "./thread-row.tsx";
 
-/** The panel's piece of the address: none, `context`, `settings`, `view/<id>` or `thread/<conversation>`, checked. */
+/** The panel's piece of the address: none, `context`, `settings`, `artifacts`, `view/<id>` or `thread/<conversation>`, checked. */
 export const threadsRoute: RouteShape<ThreadsSpot> = {
 	parse: ([first, key, ...inner]) => {
 		if (first === undefined) return { value: undefined, inner: [] };
 		// Machines had a tab before 0.10.0, which an address or a saved layout may still name.
 		if (first === "machines") return { value: undefined, inner: [] };
-		if ((first === "context" || first === "settings") && key === undefined)
+		if ((first === "context" || first === "settings" || first === "artifacts") && key === undefined)
 			return { value: { kind: first }, inner: [] };
 		if (first === "view" && key !== undefined && checkValue(ViewId, key) === undefined)
 			return { value: { kind: "view", view: key }, inner };
@@ -79,14 +80,27 @@ export const threadsRoute: RouteShape<ThreadsSpot> = {
 
 const OPEN_READ = ["subagents"] as const;
 const AGENT_READ = ["subagents", "archivedSubagents"] as const;
-const READ = ["notes", "outputs", "pulls", "settled", "reacts"] as const;
-const NOTHING = { notes: {}, outputs: {}, pulls: {}, settled: {}, reacts: false };
+const READ = ["notes", "outputs", "pulls", "settled", "reacts", "pins"] as const;
+const NOTHING = { notes: {}, outputs: {}, pulls: {}, settled: {}, reacts: false, pins: [] };
 const NO_QUESTIONS: ReadonlyMap<string, string> = new Map();
 const NO_ASKS: readonly RequestView[] = [];
 const NO_READ = [] as const;
 
 export function ThreadsPaneView({ session, route }: SidePartProps<ThreadsSpot>) {
 	const spot = route.value;
+	// Going to all artifacts and back takes the pressed control away: the focus goes on to the other side's.
+	const moved = useRef(false);
+	const takesFocus = useCallback(() => {
+		const takes = moved.current;
+		moved.current = false;
+		return takes;
+	}, []);
+	const go = (to: ThreadsSpot) => {
+		moved.current = true;
+		route.go(to);
+	};
+	if (spot?.kind === "artifacts")
+		return <AllArtifacts onBack={() => go(undefined)} session={session} takesFocus={takesFocus} />;
 	return spot?.kind === "thread" ? (
 		<WithThreads session={session}>
 			{(agent) => (
@@ -100,9 +114,12 @@ export function ThreadsPaneView({ session, route }: SidePartProps<ThreadsSpot>) 
 			)}
 		</WithThreads>
 	) : (
-		<Panel route={route} session={session} />
+		<Panel onAllArtifacts={() => go({ kind: "artifacts" })} route={route} session={session} takesFocus={takesFocus} />
 	);
 }
+
+/** The way to all artifacts, and back (`Artifacts`). */
+type ToArtifacts = { readonly onAllArtifacts: () => void; readonly takesFocus: () => boolean };
 
 type Agent = SessionAgent<typeof AGENT_READ>;
 
@@ -134,10 +151,10 @@ function Unread({
 	}
 }
 
-function Panel({ session, route }: Omit<SidePartProps<ThreadsSpot>, "conversation">) {
+function Panel({ session, route, ...to }: Omit<SidePartProps<ThreadsSpot>, "conversation"> & ToArtifacts) {
 	const agent = useSessionAgent(session, OPEN_READ);
 	return agent.kind === "ready" ? (
-		<Tabbed agent={agent.held} route={route} session={session} />
+		<Tabbed agent={agent.held} route={route} session={session} {...to} />
 	) : (
 		<Unread agent={agent} />
 	);
@@ -153,7 +170,9 @@ function Tabbed({
 	session,
 	route,
 	agent,
-}: Omit<SidePartProps<ThreadsSpot>, "conversation"> & { readonly agent: SessionAgent<typeof OPEN_READ> }) {
+	...to
+}: Omit<SidePartProps<ThreadsSpot>, "conversation"> &
+	ToArtifacts & { readonly agent: SessionAgent<typeof OPEN_READ> }) {
 	const { waiting, asks, failed } = useWaiting();
 	const open = agent.data.subagents.rows;
 	const needs = open.filter(({ conversation }) => waiting.get(session)?.has(conversation) === true).length;
@@ -168,7 +187,9 @@ function Tabbed({
 	const view = asked?.kind === "view" ? views.find(({ id }) => id === asked.view) : undefined;
 	// A view that was removed (an old address, another person) shows the threads.
 	const spot: PanelSpot =
-		asked?.kind === "thread" || (asked?.kind === "view" && held !== undefined && view === undefined)
+		asked?.kind === "thread" ||
+		asked?.kind === "artifacts" ||
+		(asked?.kind === "view" && held !== undefined && view === undefined)
 			? undefined
 			: asked;
 	const add = async () => {
@@ -215,6 +236,7 @@ function Tabbed({
 							onOpen={(conversation) => route.go({ kind: "thread", conversation })}
 							session={session}
 							waiting={waiting}
+							{...to}
 						/>
 					)}
 				</WithThreads>
@@ -256,7 +278,9 @@ function ThreadList({
 	asks,
 	failed,
 	onOpen,
-}: {
+	onAllArtifacts,
+	takesFocus,
+}: ToArtifacts & {
 	readonly session: SessionId;
 	readonly agent: Agent;
 	readonly waiting: Waiting;
@@ -298,7 +322,7 @@ function ThreadList({
 	};
 	const { subagents, archivedSubagents } = agent.data;
 	const held = project.kind === "ready" ? project.held : undefined;
-	const { notes, outputs, pulls, settled, reacts } = held?.data ?? NOTHING;
+	const { notes, outputs, pulls, settled, reacts, pins } = held?.data ?? NOTHING;
 	const questions = waiting.get(session) ?? NO_QUESTIONS;
 	const clock = useClock(session, subagents.rows, notes);
 	const groups = useMemo(
@@ -355,7 +379,14 @@ function ThreadList({
 					/>
 				)}
 				{searching ? null : (
-					<Artifacts folded={folds.get("artifacts") === true} onFold={() => fold("artifacts")} session={session} />
+					<Artifacts
+						folded={folds.get("artifacts") === true}
+						onAll={onAllArtifacts}
+						onFold={() => fold("artifacts")}
+						pins={pins}
+						session={session}
+						takesFocus={takesFocus}
+					/>
 				)}
 				{GROUPS.map((group) => {
 					const threads = groups.get(group) ?? [];

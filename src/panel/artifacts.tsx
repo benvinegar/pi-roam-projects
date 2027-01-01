@@ -1,50 +1,75 @@
-// What the project published (documents, widgets, boards: the things living in the session that people open), as cards:
-// each the artifact shrunk to a picture, drawn once its card comes into sight, its name and its age. Showing a card is
-// not opening the artifact, so nothing in one acts for the reader (`isPlain`).
+// What the project published (documents, widgets, boards: the things living in the session that people open), as cards
+// above its threads: the pinned and the newest, in two rows at most, and the way to all of them.
 
-import type { KindName, SessionId, ThingId } from "@earendil-works/pi-roam/v1";
-import { HostedView, useKindIcon, useMessages, useNames } from "@earendil-works/pi-roam/v1/web";
+import { Button } from "@earendil-works/elanor-react";
+import type { SessionId, ThingId } from "@earendil-works/pi-roam/v1";
+import { KeepIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type ComponentType, useEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useState } from "react";
+import type { Pin } from "../../contract.ts";
 import { messages } from "../../messages.ts";
+import { firstArtifacts } from "../shared/artifacts.ts";
 import styles from "../shared/projects.module.css";
-import { isPlain } from "./artifact-kinds.ts";
+import { ArtifactPreview } from "./artifact-preview.tsx";
 import { Heading } from "./heading.tsx";
 import { useSeenItems } from "./seen.ts";
 import { useArtifacts } from "./use-artifacts.ts";
 
-/** How many are drawn, the newest: each is a live view. */
-const DRAWN = 8;
-
-const NO_PIECE: readonly string[] = [];
-const STAY = () => {};
-
 export function Artifacts({
 	session,
+	pins,
 	folded,
 	onFold,
+	onAll,
+	takesFocus,
 }: {
 	readonly session: SessionId;
+	readonly pins: readonly Pin[];
 	readonly folded: boolean;
 	readonly onFold: () => void;
+	/** Shows them all. */
+	readonly onAll: () => void;
+	/** Whether the reader comes back from there: the focus goes to where they left. */
+	readonly takesFocus: () => boolean;
 }) {
 	const { t } = useMessages(messages);
 	const items = useArtifacts(session);
-	const iconOf = useKindIcon();
 	const side = useSessionSide();
 	const [seen, see] = useSeenItems(session);
+	const [columns, grid] = useColumns();
+	const all = useCallback(
+		(button: HTMLButtonElement | null) => {
+			if (button !== null && takesFocus()) button.focus({ preventScroll: true });
+		},
+		[takesFocus],
+	);
 	if (items.kind !== "ready" || side === undefined) return null;
-	const { rows } = items;
+	const { rows, whole } = items;
 	if (rows.length === 0) return null;
+	const shown = firstArtifacts(rows, pins, columns);
 	return (
 		<section aria-label={t("artifacts")} className={styles.group} data-projects-artifacts="">
-			<Heading folded={folded} onFold={onFold}>
-				{t("artifacts")}
-			</Heading>
+			<div className={styles.artifactsHead}>
+				<Heading folded={folded} onFold={onFold}>
+					{t("artifacts")}
+				</Heading>
+				{whole && rows.length <= shown.length ? null : (
+					<Button
+						className={styles.viewAll}
+						data-projects-all-artifacts=""
+						density="compact"
+						hierarchy="tertiary"
+						onClick={onAll}
+						ref={all}
+					>
+						{whole ? t("viewAllCount", rows.length) : t("viewAll")}
+					</Button>
+				)}
+			</div>
 			{folded ? null : (
-				<div className={styles.artifacts}>
-					{rows.map((row, at) => {
+				<div className={styles.artifacts} ref={grid}>
+					{shown.map((row) => {
 						// Every row of this list has a thing's page, so it is a thing.
 						const thing = row.row as ThingId;
 						return (
@@ -59,17 +84,12 @@ export function Artifacts({
 								title={row.name}
 								type="button"
 							>
-								<Preview
-									drawn={at < DRAWN}
-									Icon={iconOf(row.kind)}
-									kind={row.kind}
-									session={session}
-									thing={thing}
-								/>
+								<ArtifactPreview kind={row.kind} session={session} thing={thing} />
 								{row.touchedAt > (seen[thing] ?? 0) ? (
 									<span className={styles.artifactNew}>{t("new")}</span>
 								) : null}
 								<span className={styles.artifactFoot}>
+									{pins.some((pin) => pin.kind === "thing" && pin.thing === thing) ? <PinMark /> : null}
 									<span className={styles.artifactName}>{row.name}</span>
 									<TimeAgo at={row.touchedAt} className={styles.threadTime} />
 								</span>
@@ -82,43 +102,27 @@ export function Artifacts({
 	);
 }
 
-/** An artifact as a picture, or its icon and what it is: nothing in it takes a press, the keyboard or a screen reader's attention. */
-function Preview({
-	session,
-	thing,
-	kind,
-	drawn,
-	Icon,
-}: {
-	readonly session: SessionId;
-	readonly thing: ThingId;
-	readonly kind: KindName;
-	readonly drawn: boolean;
-	readonly Icon: ComponentType;
-}) {
-	const box = useRef<HTMLSpanElement>(null);
-	const names = useNames();
-	const plain = isPlain(kind);
-	const [inSight, setInSight] = useState(false);
-	useEffect(() => {
-		if (box.current === null) return;
-		const observer = new IntersectionObserver((entries) => {
-			if (entries.some(({ isIntersecting }) => isIntersecting)) setInSight(true);
-		});
-		observer.observe(box.current);
-		return () => observer.disconnect();
-	}, []);
+/** Says that an artifact is pinned. */
+export function PinMark() {
+	const { t } = useMessages(messages);
 	return (
-		<span aria-hidden className={styles.artifactView} ref={box}>
-			<span className={styles.artifactKind}>
-				<Icon />
-				{plain ? null : <span>{names.kind(kind)}</span>}
-			</span>
-			{plain && drawn && inSight ? (
-				<span className={styles.artifactPage} inert>
-					<HostedView onPiece={STAY} piece={NO_PIECE} target={{ kind: "thing", workspace: session, thing }} />
-				</span>
-			) : null}
+		<span aria-label={t("pinned")} className={styles.pinMark} data-projects-pinned-mark="" role="img">
+			<KeepIcon />
 		</span>
 	);
+}
+
+/** How many columns the style sheet gives the grid at its width now, and what goes on the grid to know it. */
+function useColumns(): readonly [number, (grid: HTMLElement | null) => void] {
+	const [columns, setColumns] = useState(1);
+	const [grid, setGrid] = useState<HTMLElement | null>(null);
+	useLayoutEffect(() => {
+		if (grid === null) return;
+		const measure = () => setColumns(getComputedStyle(grid).gridTemplateColumns.split(" ").length);
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(grid);
+		return () => observer.disconnect();
+	}, [grid]);
+	return [columns, setGrid];
 }

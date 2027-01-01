@@ -12,7 +12,6 @@ import {
 	RowSheet,
 	ShapesIcon,
 	SheetFrame,
-	useAction,
 	useKindIcon,
 	useLocate,
 	useMessages,
@@ -226,7 +225,6 @@ export function PickArtifact({
 	const names = useNames();
 	const iconOf = useKindIcon();
 	const artifacts = useArtifacts(session);
-	const more = useAction();
 	const [query, setQuery] = useState("");
 	const rows = artifacts.kind === "ready" ? artifacts.rows.filter(({ name }) => matchesWords(name, query)) : [];
 	return (
@@ -241,7 +239,7 @@ export function PickArtifact({
 						value={query}
 					/>
 				) : null}
-				{artifacts.kind === "ready" && rows.length === 0 ? (
+				{artifacts.kind === "ready" && artifacts.whole && rows.length === 0 ? (
 					<Text className={styles.hint}>{t(query.trim() === "" ? "noArtifacts" : "noArtifactMatch")}</Text>
 				) : null}
 				<ul className={styles.items}>
@@ -269,16 +267,14 @@ export function PickArtifact({
 						);
 					})}
 				</ul>
-				{artifacts.kind === "ready" && artifacts.moreAfter ? (
-					<Button
-						hierarchy="tertiary"
-						onClick={() => void more.run((ctx) => artifacts.more(ctx))}
-						pending={more.pending}
-					>
-						{t("more")}
-					</Button>
+				{artifacts.kind === "ready" && artifacts.retry !== undefined ? (
+					<>
+						<ErrorLine text={artifacts.error} />
+						<Button hierarchy="tertiary" onClick={artifacts.retry}>
+							{t("more")}
+						</Button>
+					</>
 				) : null}
-				<ErrorLine text={more.error} />
 			</div>
 		</SheetFrame>
 	);

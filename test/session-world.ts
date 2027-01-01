@@ -86,6 +86,10 @@ export async function openWorld(
 	const world = {
 		base,
 		dir: copy.dir,
+		/** The session itself. */
+		get workspace() {
+			return workspace;
+		},
 		/** Where the page shows the session. */
 		get path() {
 			return `/w/${pi}/${workspace}?app=pi.coding.app`;

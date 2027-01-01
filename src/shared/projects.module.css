@@ -289,12 +289,14 @@
 }
 
 .thread:focus-visible,
+.artifactOpen:focus-visible,
 .artifact:focus-visible {
 	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
 }
 
 @media (hover: hover) {
 	.thread:hover,
+	.artifactOpen:hover,
 	.artifact:hover {
 		background: var(--semantic-color-background-fill-ghost-neutral-hover);
 	}
@@ -350,7 +352,13 @@
 		margin-inline-end: var(--semantic-dimension-space-gap-x-small);
 	}
 
-	.threadHead:not([data-narrow], :hover, :has(:focus-visible), :has([data-popup-open]), [data-popup-open])
+	:is(.threadHead, .artifactRow):not(
+			[data-narrow],
+			:hover,
+			:has(:focus-visible),
+			:has([data-popup-open]),
+			[data-popup-open]
+		)
 		> .threadMore {
 		opacity: 0;
 	}
@@ -467,19 +475,31 @@
 	padding-inline: var(--semantic-dimension-space-padding-small);
 }
 
-.artifacts {
+.artifactsHead {
 	display: flex;
-	gap: var(--semantic-dimension-space-gap-small);
+	align-items: center;
+	justify-content: space-between;
+}
+
+.viewAll {
+	flex: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/* As many cards side by side as fit, four at most. */
+.artifacts {
+	--gap: var(--semantic-dimension-space-gap-small);
+
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(max(7.5rem, (100% - 3 * var(--gap)) / 4), 1fr));
+	gap: var(--gap);
 	padding: 0.125rem var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-x-small);
-	overflow-x: auto;
-	scroll-snap-type: x proximity;
-	scrollbar-width: thin;
 }
 
 .artifact {
 	position: relative;
-	flex: none;
-	inline-size: 9.75rem;
+	min-inline-size: 0;
 	padding: 0;
 	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
 	border-radius: var(--semantic-dimension-radius-medium);
@@ -489,7 +509,6 @@
 	text-align: start;
 	cursor: pointer;
 	overflow: hidden;
-	scroll-snap-align: start;
 }
 
 .artifactView {
@@ -511,6 +530,16 @@
 	font: var(--semantic-typography-ui-secondary);
 }
 
+/* A list row's. */
+.artifactSmall {
+	flex: none;
+	inline-size: 3rem;
+	block-size: 2.25rem;
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
 /* The artifact's own view, drawn at a page's size and shrunk to the card. */
 .artifactPage {
 	position: absolute;
@@ -518,8 +547,8 @@
 	inset-inline-start: 0;
 	display: flex;
 	flex-direction: column;
-	inline-size: 390px;
-	block-size: 195px;
+	inline-size: 250%;
+	block-size: 250%;
 	padding: 12px 20px;
 	background: var(--semantic-color-background-canvas);
 	pointer-events: none;
@@ -527,8 +556,14 @@
 	transform-origin: 0 0;
 }
 
+.artifactSmall > .artifactPage {
+	inline-size: 600%;
+	block-size: 600%;
+	transform: scale(calc(1 / 6));
+}
+
 /* A board fits what is drawn on it into the room it has by itself, and measures that as seen: shrinking it too left it a
-   fifth of the card. Without its tools, which the card has no room for. */
+   fifth of the card. Without its tools, and a document's, which the card has no room for. */
 .artifactPage:has([data-canvas]) {
 	inline-size: 100%;
 	block-size: 100%;
@@ -536,12 +571,13 @@
 	transform: none;
 }
 
-.artifactPage [data-canvas-bar] {
+.artifactPage :is([data-canvas-bar], [data-markdown-documents-edit], [data-markdown-documents-comment]) {
 	display: none;
 }
 
 .artifactFoot {
 	display: flex;
+	align-items: center;
 	gap: var(--semantic-dimension-space-gap-x-small);
 	justify-content: space-between;
 	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
@@ -563,6 +599,21 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+.artifactFoot > .artifactName {
+	flex: 1;
+}
+
+.pinMark {
+	display: inline-grid;
+	flex: none;
+	color: var(--semantic-color-icon-secondary);
+}
+
+.pinMark svg {
+	inline-size: 0.875rem;
+	block-size: 0.875rem;
 }
 
 .threadTitle {
@@ -906,6 +957,72 @@
 	block-size: 0.5rem;
 	border-radius: var(--semantic-dimension-radius-full);
 	background: var(--semantic-color-text-link);
+}
+
+/* All artifacts: a row is a picture, a name over its kind, and its age, in whose place a pointer sees the …. */
+.allArtifacts {
+	flex: 1;
+	min-block-size: 0;
+	padding: 0 var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-small);
+	overflow-y: auto;
+}
+
+.artifactRow {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+}
+
+.artifactOpen {
+	display: grid;
+	grid-row: 1;
+	grid-column: 1 / -1;
+	grid-template-columns: 3rem minmax(0, 1fr) auto;
+	column-gap: var(--semantic-dimension-space-gap-medium);
+	align-items: center;
+	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: transparent;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+	cursor: pointer;
+}
+
+.artifactOpen > .artifactSmall {
+	grid-row: 1 / 3;
+}
+
+.artifactEnd {
+	display: flex;
+	grid-row: 1 / 3;
+	grid-column: 3;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.artifactRow > .threadMore {
+	grid-column: 2;
+	align-self: center;
+	margin-block-start: 0;
+	margin-inline-end: var(--semantic-dimension-space-gap-x-small);
+}
+
+.artifactRow[data-narrow] > .artifactOpen {
+	padding-inline-end: calc(var(--semantic-dimension-size-large) + var(--semantic-dimension-space-gap-small));
+}
+
+@media (hover: hover) {
+	.artifactRow:has(> .threadMore):not([data-narrow]):is(
+			:hover,
+			:has(:focus-visible),
+			:has([data-popup-open]),
+			[data-popup-open]
+		)
+		.artifactEnd {
+		visibility: hidden;
+	}
 }
 
 .runningDot {
