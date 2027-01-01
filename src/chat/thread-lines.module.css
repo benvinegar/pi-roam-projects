@@ -249,6 +249,11 @@ button.item:focus-visible {
 	overflow-wrap: anywhere;
 }
 
+.model {
+	color: var(--semantic-color-text-secondary);
+	overflow-wrap: anywhere;
+}
+
 .foot {
 	margin-block-start: 0.125rem;
 	padding-block-start: var(--semantic-dimension-space-padding-small);

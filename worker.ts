@@ -29,7 +29,13 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { type MachineRow, Machines } from "@earendil-works/pi-roam/v1/environments";
 import { FilePath } from "@earendil-works/pi-roam/v1/files";
-import { conversationId, conversationKey } from "@earendil-works/pi-roam/v1/harness";
+import {
+	type ConversationKey,
+	conversationId,
+	conversationKey,
+	type ModelChoice,
+} from "@earendil-works/pi-roam/v1/harness";
+import { ModelProvider } from "@earendil-works/pi-roam/v1/providers";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { SubagentToolsKind } from "@earendil-works/pi-roam/v1/subagents";
 import { chord, hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
@@ -48,17 +54,18 @@ import {
 	NOTE_MAX,
 	type Pin,
 	type Place,
-	type PoolModel,
 	type ProjectFile,
 	type ProjectId,
 	ProjectKind,
 	PullUrl,
 	STEPS_MAX,
 	Steps,
+	type ThreadModels,
 } from "./contract.ts";
 import { projectsPlugin } from "./plugin.ts";
 import { machineNames } from "./src/agents/machine-names.ts";
-import { chooseModelText, fromPool } from "./src/agents/models.ts";
+import { modelsNow, SAME, whyNotModel } from "./src/agents/models.ts";
+import { offeredModels } from "./src/agents/offered.ts";
 import {
 	fileWords,
 	followsMain,
@@ -120,7 +127,11 @@ const NAMES: ToolNames = {
 	editMemory: EDIT_MEMORY,
 	makeWorktree: MAKE_WORKTREE,
 	removeWorktree: REMOVE_WORKTREE,
+	models: agentTool(ModelProvider.name, "models"),
 };
+
+/** Until a person chooses. */
+const ALL_SAME: ThreadModels = { choose: "same", only: [] };
 
 export default defineFacet((host) => {
 	contribute(host, projectsPlugin.id("project-part"), (self) => {
@@ -128,6 +139,7 @@ export default defineFacet((host) => {
 		const harness = self.registry(SessionHarness);
 		const reports = threadReports({ settings, harness });
 		const machines = machineNames();
+		const offered = offeredModels();
 		/** Whether a conversation is the orchestrator's; `undefined` while the session's settings aren't known. */
 		const orchestrates = (conversation: Parameters<typeof conversationKey>[0]) => {
 			const now = settings.value;
@@ -228,21 +240,27 @@ export default defineFacet((host) => {
 		});
 		// The project held last: the hook below is made once, as `neverWait`.
 		let held: ProjectId | undefined;
-		/**
-		 * Threads run on the models the person chose for them, at the effort (thinking level) the orchestrator chooses: the
-		 * orchestrator picks a model of the pool for each `spawn` (and to change a thread's model with `update`), and a
-		 * call naming another model, or a thinking level that isn't one, is refused.
-		 */
-		const threadsChosenModel = hook(ToolTask, {
-			beforeTool: async (call, api) => {
-				if (orchestrates(api.conversationId) !== true) return undefined;
-				const pool = threadModelsNow();
-				if (pool.length === 0) return undefined;
-				const spawning = call.name === NAMES.spawn;
-				if (!spawning && !(call.name === UPDATE && "model" in call.arguments)) return undefined;
-				const model = fromPool(call.arguments.model, pool);
-				if (model === undefined) return { block: chooseModelText(pool) };
-				return { arguments: { ...call.arguments, model } };
+		/** With models listed, a thread starts on and changes to only those, whoever asks: the orchestrator or itself. */
+		const onlyModels = hook(ToolTask, {
+			beforeTool: async (call, api, context) => {
+				const now = settings.value;
+				if (now?.known !== true || chosenModels().choose !== "only") return undefined;
+				const { model, name, session } = call.arguments as {
+					readonly model?: ModelChoice | null;
+					readonly name?: string;
+					readonly session?: string;
+				};
+				const own = call.name === CONFIGURE && (session === undefined || session === sessionNow());
+				let thread: ConversationKey | undefined;
+				if (call.name === UPDATE) thread = threadNow(now.conversations, name);
+				else if (own && orchestrates(api.conversationId) === false) thread = conversationKey(api.conversationId);
+				// A call that says nothing of the model leaves it, but a start takes the orchestrator's then.
+				if (call.name !== NAMES.spawn && (thread === undefined || model === undefined)) return undefined;
+				const why = whyNotModel(await modelsFor(context), model, {
+					has: thread === undefined ? undefined : now.conversations.get(thread)?.model,
+					orchestrator: now.conversations.get(now.main)?.model ?? now.model,
+				});
+				return why === undefined ? undefined : { block: why };
 			},
 		});
 		/** The project stays with its session, whatever its agents may do with other things there. */
@@ -281,8 +299,13 @@ export default defineFacet((host) => {
 			},
 		});
 		let placesNow: () => readonly Place[] = () => [];
-		/** The models the person chose for threads; empty: each thread starts on its orchestrator's. */
-		let threadModelsNow: () => readonly PoolModel[] = () => [];
+		let chosenModels: () => ThreadModels = () => ALL_SAME;
+		/** The models threads run on now; what is on offer is asked only for a list. */
+		const modelsFor = async (context: Context) => {
+			const [chosen, session] = [chosenModels(), sessionNow()];
+			const asks = chosen.choose === "only" && chosen.only.length > 0 && session !== undefined;
+			return modelsNow(chosen, asks ? await offered.now(session, context) : undefined);
+		};
 		let sessionNow: () => WorkspaceId | undefined = () => undefined;
 		let machinesNow: (context: Context) => Promise<readonly Static<typeof MachineRow>[]> = async () => [];
 		thingHarness(self, ProjectKind, (things, { agent, here }) => {
@@ -293,7 +316,7 @@ export default defineFacet((host) => {
 			if (project === undefined) return { tasks: reports.tasks };
 			const read = withTicks(project.ref, "read");
 			placesNow = () => read?.places.value ?? [];
-			threadModelsNow = () => read?.threadModels.value ?? [];
+			chosenModels = () => read?.threadModels.value ?? ALL_SAME;
 			sessionNow = () => here.info.value.workspace;
 			machinesNow = (context) =>
 				chord(async (ctx) => {
@@ -307,7 +330,7 @@ export default defineFacet((host) => {
 			return {
 				description:
 					"This session's project: the line each thread shows in the person's list, the project's files and shared memory, and worktrees for threads.",
-				hooks: [neverWait, onlyPlaces, keepsProject, pullsOpened, threadsChosenModel, ...reports.hooks],
+				hooks: [neverWait, onlyPlaces, keepsProject, pullsOpened, onlyModels, ...reports.hooks],
 				tasks: reports.tasks,
 				effect: async (h, context) => {
 					machines.follow(here.info.value.workspace, context);
@@ -332,7 +355,7 @@ export default defineFacet((host) => {
 				prompt: [
 					{
 						key: PROJECT_SECTION,
-						render: ({ conversationId: asking, shown }, context) => {
+						render: async ({ conversationId: asking, shown }, context) => {
 							const main = orchestrates(asking);
 							// Not known yet, as while a worker starts: the text stays, never dropped and added again.
 							if (main === undefined || read === undefined) return shownText(shown, PROJECT_SECTION);
@@ -353,7 +376,7 @@ export default defineFacet((host) => {
 									})),
 									own: own === null ? undefined : locationWords(own),
 									vm: placesNow().some(({ machine, vms }) => vms && machine === own?.machine),
-									threadModels: threadModelsNow(),
+									models: main ? await modelsFor(context) : SAME,
 									pins: read.pins.value.map((pin) => pinItem(pin, names)),
 									files: unpinned(read.files.value, read.pins.value).map((file) => ({
 										id: fileKey(file),
@@ -361,6 +384,7 @@ export default defineFacet((host) => {
 									})),
 								},
 								(project, mark) => projectPrompt(role, project, NAMES, mark),
+								NAMES,
 								context,
 							);
 						},

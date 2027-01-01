@@ -18,6 +18,7 @@ import { Gives, serveMarks, serveSelections, thingServer } from "@earendil-works
 import {
 	FILES_KEPT,
 	GOAL_MAX,
+	LISTED_MODELS_MAX,
 	Listed,
 	MEMORY_MAX,
 	Notes,
@@ -35,14 +36,14 @@ import {
 	type PullState,
 	Pulls,
 	SessionItems,
-	ThreadPools,
+	ThreadModels,
 	VIEWS_KEPT,
 	View,
 	Watch,
 } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { poolFromStored } from "./src/agents/models.ts";
+import { sameModel } from "./src/agents/models.ts";
 import { outputsOnce, pullAddresses, watchedOnce } from "./src/pull-requests/address.ts";
 import { followed, isOlder, MISSED_MAX, newsOf, newWords, type PullNow, told } from "./src/pull-requests/news.ts";
 import { nextAsked, readPulls, wordOfWriter } from "./src/pull-requests/pulls.ts";
@@ -84,15 +85,10 @@ const Memory = projectsPlugin.thingValue(ProjectKind, "memory", {
 
 const Reacts = projectsPlugin.thingValue(ProjectKind, "reacts", { version: 1, schema: bool(), empty: true });
 
-/**
- * The models threads may run on, without a thinking level. Version 3: what version 1 kept as one model choice (or none)
- * and version 2 as a list of choices reads as the list of those models, without their levels.
- */
-const StoredThreadModels = projectsPlugin.thingValue(ProjectKind, "thread-model", {
-	version: 3,
-	schema: ThreadPools,
-	empty: [] as ThreadPools,
-	migrate: poolFromStored,
+const StoredThreadModels = projectsPlugin.thingValue(ProjectKind, "thread-models", {
+	version: 1,
+	schema: ThreadModels,
+	empty: { choose: "same", only: [] } as ThreadModels,
 });
 
 const Places = projectsPlugin.thingValue(ProjectKind, "places", { version: 1, schema: arr(Place), empty: [] });
@@ -325,8 +321,14 @@ export default defineFacet((host) => {
 					await reacts.update(() => on, ctx);
 					return null;
 				},
-				setThreadModels: async ({ models }, ctx) => {
-					await threadModels.update(() => models, ctx);
+				setThreadModels: async ({ choose, add, remove }, ctx) => {
+					await threadModels.update((before) => {
+						const left = before.only.filter((model) => remove === undefined || !sameModel(model, remove));
+						const only = add === undefined || left.some((model) => sameModel(model, add)) ? left : [...left, add];
+						if (only.length > LISTED_MODELS_MAX)
+							throw forbidden(`projects: at most ${LISTED_MODELS_MAX} models can be listed: remove one first`);
+						return { choose: choose ?? before.choose, only };
+					}, ctx);
 					return null;
 				},
 				pullNews: async (_args, ctx) => {

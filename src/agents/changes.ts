@@ -2,19 +2,37 @@
 // `told.ts` knows what each agent was told.
 
 import { barred, linesOf, shown } from "../shared/plain-text.ts";
+import { modelsChange } from "./models.ts";
 import { openThreads } from "./places.ts";
-import { FILES_LISTED, type Item, items, PINNED, type ProjectContext, placesWords, type Role, VM } from "./prompt.ts";
+import {
+	FILES_LISTED,
+	type Item,
+	items,
+	PINNED,
+	type ProjectContext,
+	placesWords,
+	type Role,
+	type ToolNames,
+	VM,
+} from "./prompt.ts";
 
 /** What stands above the changes. */
 export const HEAD =
 	"The project changed since you were last told. This is only for you to know and asks for no answer.";
 
 /** The text that brings an agent from `before` to `now`; none when nothing it is told of changed. */
-export function changesText(role: Role, before: ProjectContext, now: ProjectContext): string | undefined {
+export function changesText(
+	role: Role,
+	before: ProjectContext,
+	now: ProjectContext,
+	names: ToolNames,
+): string | undefined {
 	const parts = [
 		instructionsChange(before.instructions.trim(), now.instructions.trim()),
 		memoryChange(before.memory, now.memory),
-		...(role === "orchestrator" ? [placesChange(before, now)] : [vmChange(before.vm, now.vm)]),
+		...(role === "orchestrator"
+			? [placesChange(before, now), modelsChange(before.models, now.models, names)]
+			: [vmChange(before.vm, now.vm)]),
 		...pinsChange(before.pins, now.pins),
 		...filesChange(before, now),
 	].filter((part) => part !== undefined);

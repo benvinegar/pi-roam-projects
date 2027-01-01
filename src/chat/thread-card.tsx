@@ -1,10 +1,12 @@
 // How one thread stands, as pointing at its name shows it: its name, its steps as it gave them, its line where the steps
-// don't tell what goes on, and its state.
+// don't tell what goes on, its state, and its model with the thinking level.
 
 import { Popover } from "@earendil-works/elanor-react";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import type { ProviderRows } from "@earendil-works/pi-roam/v1/providers";
 import { CheckIcon, ErrorLine, NotAvailable, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { shownChoice, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { SessionMark, TimeAgo, useFailureWords, useSessionAgent } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { ReactNode } from "react";
 import { messages } from "../../messages.ts";
@@ -60,9 +62,16 @@ export function ThreadCard({
 	readonly conversation: ConversationKey;
 }) {
 	const read = useThreadSource(session);
+	const models = useSessionModels(session, "own");
 	if ("instead" in read) return read.instead;
+	// Filled at once: a card that grows lies over the name it belongs to.
+	if (models.kind === "loading") return <span className={styles.wait} />;
 	const thread = threadIn(read.source, conversation);
-	return thread === undefined ? <NotAvailable /> : <Standing thread={thread} />;
+	return thread === undefined ? (
+		<NotAvailable />
+	) : (
+		<Standing models={models.kind === "ready" ? models.rows : undefined} thread={thread} />
+	);
 }
 
 /** How a thread stands, as a mark. */
@@ -76,12 +85,19 @@ export function GroupMark({ group }: { readonly group: Group }) {
 
 const STEPS = { done: "stepDone", now: "stepNow", next: "stepNext" } as const;
 
-function Standing({ thread }: { readonly thread: Thread }) {
-	const { name, group, plan, line, reason, at, quiet } = thread;
+function Standing({
+	thread,
+	models,
+}: {
+	readonly thread: Thread;
+	readonly models: readonly ProviderRows[] | undefined;
+}) {
+	const { model, name, group, plan, line, reason, at, quiet } = thread;
 	const { stand: standOf } = useStand();
 	const { t } = useMessages(messages);
 	const failure = useFailureWords(reason === undefined ? undefined : { reason });
 	const words = group === "failed" ? (failure ?? line) : line;
+	const runs = model === null ? undefined : shownChoice(models, model);
 	return (
 		<>
 			<Popover.Title className={styles.title}>{name}</Popover.Title>
@@ -115,6 +131,12 @@ function Standing({ thread }: { readonly thread: Thread }) {
 					</span>
 				)}
 			</span>
+			{runs === undefined ? null : (
+				<span className={styles.model} data-projects-thread-model="">
+					{runs.name}
+					{runs.thinking === "off" ? null : ` · ${runs.thinking}`}
+				</span>
+			)}
 		</>
 	);
 }

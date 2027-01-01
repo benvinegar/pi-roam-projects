@@ -5,6 +5,7 @@ session's subagents. This is separate from Pi's own projects, which are folders 
 
 - [The sidebar](#the-sidebar)
 - [Threads](#threads)
+- [Thread models](#thread-models)
 - [Pull requests](#pull-requests)
 - [Context](#context)
 - [Machines](#machines)
@@ -79,23 +80,22 @@ there yet, it is cloned first. The worktree is removed when the work is merged o
 uncommitted changes, commits that no branch, tag or remote has, or ignored files, such as `.env`, that an install or a
 build wouldn't make again. Agents without Bash make and remove none.
 
-## Models
+## Thread models
 
-The gear's **Settings** chooses two models among those the session's model providers offer:
+Behind the gear, choose which models threads run on:
 
-- **Orchestrator model**: the session's main conversation's model, written through the sessions plugin as the
-  composer's own model picker does (it also becomes the session's default).
-- **Threads models**: up to eight models, stored in the project (`threadModels`) as `provider` and `model` — no
-  thinking level. The orchestrator's prompt lists them and tells it to give each thread, as `model` to `spawn` (and to
-  `update` when it moves a thread to another model), both the model and the thinking level (the effort, `off` to
-  `max`) that fit its work. A `beforeTool` hook checks the call: the model must be one of the list and the thinking
-  level a thinking level; the call is given the model and that level. A `spawn` naming another model or no thinking
-  level, or an `update` changing a thread to another model, is refused with the list and the levels to choose from.
-  With no model chosen, threads start on the orchestrator's model, as Pi gives a subagent spawned without one.
+| Choice | What happens |
+| --- | --- |
+| Same as orchestrator | A thread starts on the orchestrator's model. Ask for another, and the orchestrator can name it. This is the default. |
+| Orchestrator picks | The orchestrator chooses a model and a thinking level for each thread, among all on offer. |
+| Only these | It chooses among the models you list. Any other is refused, also when a thread changes its own. |
 
-The stored models (`thread-model`, version 3) keep what earlier versions held: one model choice or none (version 1),
-or a list of choices with their levels (version 2), read as the list of those models without the levels. The thinking
-level picked in the Settings' model picker when adding a model is ignored.
+A change holds for what starts from then on: a thread at work keeps its model. You can still give any thread any model in
+its own message box. A listed model that is no longer on offer says "Not available", and agents aren't told of it. With
+none left, threads use the orchestrator's. The list stays when you choose something else.
+
+The orchestrator's own model is the one in the message box. Point at a thread's name in the conversation to see which model
+it runs on, and its thinking level.
 
 ## Pull requests
 
@@ -184,7 +184,8 @@ The orchestrator is told to give work to threads and stay free to talk. Calls th
 refused. Before the report of a run it didn't start, it is told who or what did. Threads are told to keep their line in the list current, and to ask you when only you can decide.
 
 Every agent starts with the project as it stands: your instructions, the whole shared memory, pins and files, each file
-with the name of its machine, and, for the orchestrator, the machines with how many open threads each has. That text then
+with the name of its machine, and, for the orchestrator, the machines with how many open threads each has and which models threads
+run on. That text then
 stays as it is, because a provider's prompt cache holds only what comes before the first change. When something changes,
 each agent is told just that with its next request, ahead of the message or the tool's result it is about to answer. Such
 news begins with a mark that only the agent's own prompt names, so other text it reads doesn't pass for it. Several

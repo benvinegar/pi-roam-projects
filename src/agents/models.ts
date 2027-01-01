@@ -1,89 +1,89 @@
-// The models a person offers the orchestrator for its threads: which of them a `spawn` or `update` call names (the
-// orchestrator also chooses the thinking level, the effort, itself), and how the list is written for the orchestrator
-// and edited on the page.
+// The models threads run on, as their agents are told them, and which a call may give a thread. Plain text, no state: the
+// worker says what the person chose and what is on offer (`offered.ts`).
 
-import { type ModelChoice, THINKING_LEVELS, type ThinkingLevel } from "@earendil-works/pi-roam/v1/harness";
-import type { PoolModel } from "../../contract.ts";
+import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import type { ProviderRows } from "@earendil-works/pi-roam/v1/providers";
+import type { ListedModel, ThreadModels } from "../../contract.ts";
+import { quoted } from "../shared/plain-text.ts";
 
-/** Whether two entries name the same model, whatever else they hold (a thinking level). */
-export function sameModel(
-	a: { readonly provider: string; readonly model: string },
-	b: { readonly provider: string; readonly model: string },
-): boolean {
-	return a.provider === b.provider && a.model === b.model;
+/** A model threads may run on: its name, and the provider and model of a call's `model`. */
+export type ModelNow = { readonly name: string; readonly provider: string; readonly model: string };
+
+/** Who chooses the models of threads, and with `only` those of the person's list that are on offer. */
+export type ModelsNow = { readonly choose: ThreadModels["choose"]; readonly only: readonly ModelNow[] };
+
+/** As it is until a person chooses: a thread starts on the orchestrator's model. */
+export const SAME: ModelsNow = { choose: "same", only: [] };
+
+type Named = Pick<ListedModel, "provider" | "model">;
+
+export const sameModel = (a: Named | ModelNow, b: Named | ModelNow) => a.provider === b.provider && a.model === b.model;
+
+/** What `chosen` comes to with `offered` on offer; `undefined`, not known: all that is listed. */
+export function modelsNow(chosen: ThreadModels, offered: readonly ProviderRows[] | undefined): ModelsNow {
+	if (chosen.choose !== "only") return { choose: chosen.choose, only: [] };
+	const only = chosen.only.flatMap(({ provider, model, name }) => {
+		if (offered === undefined) return [{ name, provider, model }];
+		const found = offered.find((row) => row.provider === provider)?.models.find((info) => info.model === model);
+		return found === undefined ? [] : [{ name: found.name, provider, model }];
+	});
+	return { choose: "only", only };
 }
 
-/** `value` as a thinking level, or `undefined` when it names none. */
-function thinkingOf(value: unknown): ThinkingLevel | undefined {
-	return typeof value === "string" && (THINKING_LEVELS as readonly string[]).includes(value)
-		? (value as ThinkingLevel)
-		: undefined;
+const FITS =
+	"that fits its work, with a thinking level: a small lookup or a simple edit needs neither the strongest model nor deep thinking, careful reasoning or a delicate change does";
+
+/** What the orchestrator is told of the models; nothing while threads just start on its own. */
+export function modelsWords({ choose, only }: ModelsNow, names: { spawn: string; models: string }): string[] {
+	if (choose === "same") return [];
+	if (choose === "any")
+		return [
+			`The person lets you choose the model of each thread, among all on offer: \`tools.${names.models}({})\` lists them. Give ${names.spawn} a \`model\` (\`{ provider, model, thinking }\`) ${FITS}.`,
+		];
+	if (only.length === 0)
+		return [
+			"The person chose the models threads may run on, and none of them is on offer now. Until one is, threads run on your model: leave `model` out. Any other is refused.",
+		];
+	return [
+		`The person chose the models threads may run on. Give ${names.spawn} a \`model\` of these ${FITS}. Any other is refused, also when a thread changes its own:`,
+		...modelLines(only),
+	];
 }
+
+/** The news that the models changed. */
+export function modelsChange(
+	before: ModelsNow,
+	now: ModelsNow,
+	names: { spawn: string; models: string },
+): string | undefined {
+	if (JSON.stringify(before) === JSON.stringify(now)) return undefined;
+	if (now.choose === "same")
+		return "The person no longer chooses models for threads: they start on yours again. Leave `model` out, unless the person asks for another.";
+	return ["Which models threads run on has changed. This holds now:", ...modelsWords(now, names)].join("\n");
+}
+
+const modelLines = (only: readonly ModelNow[]) =>
+	only.map(({ name, provider, model }) => `- ${quoted(name)}: \`${JSON.stringify({ provider, model })}\``);
 
 /**
- * The choice a call's `model` argument makes from `pool`: its `provider` and `model` must be one of the pool, and its
- * `thinking` a thinking level the orchestrator chose. `undefined` when either is missing or the model isn't in the pool.
+ * Why a thread may not run on the model a call asks for; `undefined`: it may. `asked` `null` or left out is the
+ * orchestrator's, `has` the one the thread runs on, which it may keep, at any thinking level.
  */
-export function fromPool(value: unknown, pool: readonly PoolModel[]): ModelChoice | undefined {
-	if (typeof value !== "object" || value === null) return undefined;
-	const { provider, model, thinking } = value as {
-		readonly provider?: unknown;
-		readonly model?: unknown;
-		readonly thinking?: unknown;
-	};
-	if (typeof provider !== "string" || typeof model !== "string") return undefined;
-	const level = thinkingOf(thinking);
-	if (level === undefined) return undefined;
-	const entry = pool.find((choice) => sameModel(choice, { provider, model }));
-	return entry === undefined ? undefined : { provider: entry.provider, model: entry.model, thinking: level };
-}
-
-/** How the pool is written for the orchestrator: `provider/model`, comma-separated. */
-export function poolWords(pool: readonly PoolModel[]): string {
-	return pool.map((choice) => `${choice.provider}/${choice.model}`).join(", ");
-}
-
-/** Why a call was refused: the models to choose from, and that the effort is the orchestrator's to choose. */
-export function chooseModelText(pool: readonly PoolModel[]): string {
-	return (
-		`projects: the person chose the models threads may run on: ${poolWords(pool)}. ` +
-		"Give spawn the one that fits the work as `model` (`{ provider, model, thinking }`), choosing the thinking level " +
-		`(the effort: ${THINKING_LEVELS.join(", ")}) yourself; a call naming another model, or without a thinking level, is refused.`
-	);
-}
-
-/** `pool` with the model `choice` names: the same model kept once, else added at the end. */
-export function withModel(
-	pool: readonly PoolModel[],
-	choice: { readonly provider: string; readonly model: string },
-): PoolModel[] {
-	const entry = { provider: choice.provider as PoolModel["provider"], model: choice.model as PoolModel["model"] };
-	const at = pool.findIndex((each) => sameModel(each, entry));
-	return at !== -1 ? [...pool] : [...pool, entry];
-}
-
-/** `pool` without the model `choice` names. */
-export function withoutModel(
-	pool: readonly PoolModel[],
-	choice: { readonly provider: string; readonly model: string },
-): PoolModel[] {
-	return pool.filter((each) => !sameModel(each, choice));
-}
-
-/**
- * What `thread-model` held at `from` reads as in version 3 (the pool `{ provider, model }`, the effort no longer
- * stored): version 1 kept one model choice or none, version 2 a list of choices; a model kept once, in order.
- */
-export function poolFromStored(old: unknown, from: number): PoolModel[] {
-	const choices: readonly unknown[] =
-		from === 1 ? (old === null || old === undefined ? [] : [old]) : Array.isArray(old) ? old : [];
-	const pool: PoolModel[] = [];
-	for (const choice of choices) {
-		if (typeof choice !== "object" || choice === null) continue;
-		const { provider, model } = choice as { readonly provider?: unknown; readonly model?: unknown };
-		if (typeof provider !== "string" || typeof model !== "string") continue;
-		const entry = { provider: provider as PoolModel["provider"], model: model as PoolModel["model"] };
-		if (!pool.some((each) => sameModel(each, entry))) pool.push(entry);
-	}
-	return pool;
+export function whyNotModel(
+	{ choose, only }: ModelsNow,
+	asked: ModelChoice | Named | null | undefined,
+	{ has, orchestrator }: { readonly has?: ModelChoice | null | undefined; readonly orchestrator: ModelChoice | null },
+): string | undefined {
+	if (choose !== "only") return undefined;
+	const model = asked ?? orchestrator;
+	if (model === null) return undefined;
+	if (only.some((each) => sameModel(each, model)) || (has && sameModel(has, model))) return undefined;
+	if (only.length === 0)
+		return orchestrator !== null && sameModel(orchestrator, model)
+			? undefined
+			: "projects: none of the models the person chose for threads is on offer, so threads run on the orchestrator's: leave `model` out.";
+	return [
+		"projects: the person chose the models threads may run on. Give one of these as `model`, with a thinking level, or ask the person to add another in the project's settings:",
+		...modelLines(only),
+	].join("\n");
 }

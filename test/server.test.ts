@@ -9,7 +9,7 @@ import { BACKGROUND_CONTEXT as context, type ThingId, until } from "@earendil-wo
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import type { ModelId, ProviderId } from "@earendil-works/pi-roam/v1/providers";
 import { ids, type KindServer, kindServer, within } from "@earendil-works/pi-roam/v1/testing";
-import { ProjectKind, VIEWS_KEPT } from "../contract.ts";
+import { LISTED_MODELS_MAX, ProjectKind, VIEWS_KEPT } from "../contract.ts";
 import { projectsPlugin } from "../plugin.ts";
 import server from "../server.ts";
 
@@ -109,18 +109,31 @@ it("lets an Editor choose the models threads run on, and a Viewer only read them
 	const project = await k.thingIn(k.pi);
 	await k.role(k.pi, project, { kind: "person", person: ann.person }, "editor");
 	await k.role(k.pi, project, { kind: "person", person: vic.person }, "viewer");
-	const model = { provider: "anthropic" as ProviderId, model: "claude-sonnet-4-5" as ModelId };
-	const other = { provider: "openai" as ProviderId, model: "gpt-5" as ModelId };
+	const at = (model: string) => ({ provider: "01" as ProviderId, model: model as ModelId, name: model });
+	const [big, small] = [at("big"), at("small")];
 	await k.holding(ann, k.pi, project, async (ref, ctx) => {
-		await ref.setThreadModels!({ models: [model, other] }, ctx);
-		await until(
-			ref.threadModels!,
-			(chosen) => chosen.length === 2 && chosen[0]?.model === model.model,
-			within("the chosen models", ctx),
-		);
+		const now = () => ref.threadModels!.value;
+		assert.deepEqual(now(), { choose: "same", only: [] }, "nothing changes for who never touches it");
+		const set = async (change: Parameters<NonNullable<typeof ref.setThreadModels>>[0], ...only: unknown[]) => {
+			await ref.setThreadModels!(change, ctx);
+			await until(
+				ref.threadModels!,
+				(chosen) => JSON.stringify(chosen.only) === JSON.stringify(only),
+				within("the models", ctx),
+			);
+		};
+		await set({ choose: "only", add: big }, big);
+		await set({ add: small }, big, small);
+		await set({ add: { ...big, name: "again" } }, big, small);
+		// The list waits while another is chosen.
+		await set({ choose: "any" }, big, small);
+		await set({ remove: { provider: big.provider, model: big.model } }, small);
+		assert.equal(now().choose, "any");
+		for (let index = 1; index < LISTED_MODELS_MAX; index++) await ref.setThreadModels!({ add: at(`m${index}`) }, ctx);
+		await assert.rejects(ref.setThreadModels!({ add: at("one more") }, ctx), /at most/);
 	});
 	await k.holding(vic, k.pi, project, async (ref, ctx) => {
-		await until(ref.threadModels!, (chosen) => chosen[0]?.provider === "anthropic", within("the models", ctx));
+		await until(ref.threadModels!, ({ choose }) => choose === "any", within("the choice", ctx));
 		assert.equal(ref.setThreadModels, undefined);
 	});
 });
