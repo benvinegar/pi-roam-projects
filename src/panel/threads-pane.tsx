@@ -79,8 +79,8 @@ export const threadsRoute: RouteShape<ThreadsSpot> = {
 
 const OPEN_READ = ["subagents"] as const;
 const AGENT_READ = ["subagents", "archivedSubagents"] as const;
-const READ = ["notes", "outputs", "pulls", "reacts"] as const;
-const NOTHING = { notes: {}, outputs: {}, pulls: {}, reacts: false };
+const READ = ["notes", "outputs", "pulls", "settled", "reacts"] as const;
+const NOTHING = { notes: {}, outputs: {}, pulls: {}, settled: {}, reacts: false };
 const NO_QUESTIONS: ReadonlyMap<string, string> = new Map();
 const NO_ASKS: readonly RequestView[] = [];
 const NO_READ = [] as const;
@@ -298,16 +298,25 @@ function ThreadList({
 	};
 	const { subagents, archivedSubagents } = agent.data;
 	const held = project.kind === "ready" ? project.held : undefined;
-	const { notes, outputs, pulls, reacts } = held?.data ?? NOTHING;
+	const { notes, outputs, pulls, settled, reacts } = held?.data ?? NOTHING;
 	const questions = waiting.get(session) ?? NO_QUESTIONS;
 	const clock = useClock(session, subagents.rows, notes);
 	const groups = useMemo(
 		() =>
 			threadGroups(
-				{ open: subagents.rows, archived: archivedSubagents.rows, notes, outputs, pulls, questions, clock },
+				{
+					open: subagents.rows,
+					archived: archivedSubagents.rows,
+					notes,
+					outputs,
+					pulls,
+					settled,
+					questions,
+					clock,
+				},
 				query,
 			),
-		[subagents, archivedSubagents, notes, outputs, pulls, questions, clock, query],
+		[subagents, archivedSubagents, notes, outputs, pulls, settled, questions, clock, query],
 	);
 	usePullRefresh(held, outputs);
 	const list = useRef<HTMLDivElement>(null);

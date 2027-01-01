@@ -19,6 +19,7 @@ import {
 	obj,
 	oneOf,
 	opt,
+	reportError,
 	type Static,
 	str,
 	ThingId,
@@ -38,7 +39,7 @@ import {
 import { ModelProvider } from "@earendil-works/pi-roam/v1/providers";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { SubagentToolsKind } from "@earendil-works/pi-roam/v1/subagents";
-import { chord, hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
+import { chord, GenerationTask, hook, LiveDoc, ToolTask } from "@earendil-works/pi-roam/v1/worker";
 import {
 	answered,
 	defineTool,
@@ -63,6 +64,7 @@ import {
 	type ThreadModels,
 } from "./contract.ts";
 import { projectsPlugin } from "./plugin.ts";
+import { givesWork } from "./src/agents/heard.ts";
 import { machineNames } from "./src/agents/machine-names.ts";
 import { modelsNow, SAME, whyNotModel } from "./src/agents/models.ts";
 import { offeredModels } from "./src/agents/offered.ts";
@@ -79,11 +81,12 @@ import { type Item, NO_WAITING, projectPrompt, type ToolNames, waitsForThread } 
 import { threadReports } from "./src/agents/reports.ts";
 import { PROJECT_SECTION, toldSection } from "./src/agents/told.ts";
 import { BRANCH_PATTERN, makeWorktree, REPO_PATTERN, removeWorktree } from "./src/agents/worktrees.ts";
-import { pullAddress } from "./src/pull-requests/address.ts";
+import { outputsOnce, pullAddress } from "./src/pull-requests/address.ts";
 import { opensPull, pullsIn } from "./src/pull-requests/pulls-in.ts";
 import { fileKey, pinKey, samePin } from "./src/shared/items.ts";
 import { firstProject } from "./src/shared/one-project.ts";
 import { quoted } from "./src/shared/plain-text.ts";
+import { type Standing, standingOf } from "./src/shared/standing.ts";
 
 const NOTE = agentTool(ProjectKind.name, "note");
 const ADD_FILES = agentTool(ProjectKind.name, "add-files");
@@ -137,7 +140,7 @@ export default defineFacet((host) => {
 	contribute(host, projectsPlugin.id("project-part"), (self) => {
 		const settings = self.registry(SessionSettings);
 		const harness = self.registry(SessionHarness);
-		const reports = threadReports({ settings, harness });
+		const reports = threadReports({ settings, harness, standing: (thread) => standingNow(thread) });
 		const machines = machineNames();
 		const offered = offeredModels();
 		/** Whether a conversation is the orchestrator's; `undefined` while the session's settings aren't known. */
@@ -298,8 +301,35 @@ export default defineFacet((host) => {
 				return undefined;
 			},
 		});
+		/** What was said of a thread's work holds until it gets new work: told at the first request of a run. */
+		const worksAnew = hook(GenerationTask, {
+			beforeRequest: async (_request, api, context) => {
+				const project = held;
+				const now = settings.value;
+				const conversation = conversationKey(api.conversationId);
+				if (project === undefined || now?.known !== true || conversation === now.main) return undefined;
+				if (now.conversations.get(conversation)?.name === undefined) return undefined;
+				const run = (await api.snapshot(LiveDoc, api.conversationId, context))?.run;
+				if (run?.first === undefined || run.turns > 0) return undefined;
+				const since = { minEntryId: run.first, order: "ascending" } as const;
+				if (!(await api.entries(since, 100, undefined, context)).items.some(givesWork)) return undefined;
+				try {
+					await chord(
+						async (ctx) =>
+							(await getThingWith(ProjectKind, project, "write", ctx)).workBegan({ conversation }, ctx),
+						context,
+					);
+				} catch (error) {
+					context.abortSignal?.throwIfAborted();
+					// The thread works all the same: what it said before only stays until it says something new.
+					reportError("projects: taking back what a thread said of its work", error, context);
+				}
+				return undefined;
+			},
+		});
 		let placesNow: () => readonly Place[] = () => [];
 		let chosenModels: () => ThreadModels = () => ALL_SAME;
+		let standingNow: (thread: ConversationKey) => Standing | undefined = () => undefined;
 		/** The models threads run on now; what is on offer is asked only for a list. */
 		const modelsFor = async (context: Context) => {
 			const [chosen, session] = [chosenModels(), sessionNow()];
@@ -312,11 +342,19 @@ export default defineFacet((host) => {
 			// The panel's, too: one living above the session, or a second one here, is not this session's.
 			const project = firstProject(things.filter(({ depth }) => depth === 0));
 			held = project?.thing;
+			standingNow = () => undefined;
 			// A report on its way still arrives once the project is gone.
 			if (project === undefined) return { tasks: reports.tasks };
 			const read = withTicks(project.ref, "read");
 			placesNow = () => read?.places.value ?? [];
 			chosenModels = () => read?.threadModels.value ?? ALL_SAME;
+			if (read !== undefined)
+				standingNow = (thread) =>
+					standingOf(
+						outputsOnce(read.outputs.value)[thread],
+						read.settled.value[thread] !== undefined,
+						read.pulls.value,
+					);
 			sessionNow = () => here.info.value.workspace;
 			machinesNow = (context) =>
 				chord(async (ctx) => {
@@ -330,7 +368,7 @@ export default defineFacet((host) => {
 			return {
 				description:
 					"This session's project: the line each thread shows in the person's list, the project's files and shared memory, and worktrees for threads.",
-				hooks: [neverWait, onlyPlaces, keepsProject, pullsOpened, onlyModels, ...reports.hooks],
+				hooks: [neverWait, onlyPlaces, keepsProject, pullsOpened, onlyModels, worksAnew, ...reports.hooks],
 				tasks: reports.tasks,
 				effect: async (h, context) => {
 					machines.follow(here.info.value.workspace, context);
@@ -338,7 +376,18 @@ export default defineFacet((host) => {
 				},
 				ready: machines.ready,
 				tools: [
-					noteTool(project.thing),
+					noteTool(project.thing, (asking, name) => {
+						const now = settings.value;
+						if (now?.known !== true || orchestrates(asking) !== true)
+							throw forbidden(
+								"projects: only the main agent says where another thread stands: leave `thread` out",
+							);
+						const thread = threadNow(now.conversations, name);
+						if (thread === undefined) throw invalid("args", `projects: there is no thread ${quoted(name)}`);
+						if (now.conversations.get(thread)?.archived === true)
+							throw invalid("args", "projects: that thread is resolved, which says it all");
+						return thread;
+					}),
 					addFilesTool(project.thing, locationOf),
 					showArtifactTool(project.thing, () => here.info.value.workspace),
 					...memoryTools(project.thing),
@@ -395,20 +444,40 @@ export default defineFacet((host) => {
 	});
 });
 
-/** Sets the calling conversation's line in the project's list, and its steps. */
-function noteTool(project: ProjectId) {
+/**
+ * Sets the calling conversation's line in the project's list and its steps, or where another thread stands: `named` gives
+ * that one, for the orchestrator alone.
+ */
+function noteTool(
+	project: ProjectId,
+	named: (asking: Parameters<typeof conversationKey>[0], name: string) => ConversationKey,
+) {
 	return defineTool({
 		name: NOTE,
-		description: `Sets the line your thread shows in the person's list of threads: one plain sentence, at most ${NOTE_MAX} characters. \`status\` when your work rests: \`ready\` once there is a result for the person to look at, \`waiting\` while it waits for another thread or something outside; left out, none. \`pull_request\` is the GitHub address of one you opened or work on. The line and status replace those before. \`steps\` is your plan, in order, a few words each; \`done\` how many of them, from the first, are finished. Either stays until given again, so \`{ done: 2 }\` alone is a whole call.`,
+		description: `Sets the line your thread shows in the person's list of threads: one plain sentence, at most ${NOTE_MAX} characters. \`status\` when your work rests: \`ready\` once there is something for the person to look at or decide, \`waiting\` while it waits for another thread or something outside, \`idle\` when there is nothing in it for them, also with a pull request open; left out, none. \`pull_request\` is the GitHub address of one you opened or work on. The line and status replace those before. \`steps\` is your plan, in order, a few words each; \`done\` how many of them, from the first, are finished. Either stays until given again, so \`{ done: 2 }\` alone is a whole call. The main agent says where another thread stands with \`{ thread, status }\`, \`thread\` its name, and with a \`line\` when the thread's own is out of date; a question to the person, a failure and work under way show all the same.`,
 		parameters: obj({
+			thread: opt(str({ min: 1, max: 200 })),
 			line: opt(str({ min: 1, max: NOTE_MAX })),
-			status: opt(oneOf("ready", "waiting")),
+			status: opt(oneOf("ready", "waiting", "idle")),
 			pull_request: opt(PullUrl),
 			steps: opt(Steps),
 			done: opt(int({ min: 0, max: STEPS_MAX })),
 		}),
 		structuredOutputSchema: obj({}),
-		execute: async ({ line, status, pull_request, steps, done }, api, context) => {
+		execute: async ({ thread, line, status, pull_request, steps, done }, api, context) => {
+			if (thread !== undefined) {
+				const conversation = named(api.conversationId, thread);
+				if (status === undefined || pull_request !== undefined || steps !== undefined || done !== undefined)
+					throw invalid(
+						"args",
+						"projects: of another thread give its `status`, and a `line` if need be, nothing else",
+					);
+				await chord(async (ctx) => {
+					const write = await getThingWith(ProjectKind, project, "write", ctx);
+					await write.setStanding({ conversation, status, ...(line === undefined ? {} : { line }) }, ctx);
+				}, context);
+				return answered({});
+			}
 			if (status !== undefined && line === undefined)
 				throw invalid("args", "projects: give the `line` that goes with the status");
 			if (pull_request !== undefined && pullAddress(pull_request) === undefined)
@@ -425,8 +494,10 @@ function noteTool(project: ProjectId) {
 						},
 						ctx,
 					);
-				if (line !== undefined)
-					await write.setNote({ conversation, line, ...(status === undefined ? {} : { status }) }, ctx);
+				if (line !== undefined) {
+					if (status === "idle") await write.setStanding({ conversation, line, status }, ctx);
+					else await write.setNote({ conversation, line, ...(status === undefined ? {} : { status }) }, ctx);
+				}
 				if (pull_request !== undefined) await write.addPulls({ conversation, pulls: [pull_request] }, ctx);
 			}, context);
 			return answered({});

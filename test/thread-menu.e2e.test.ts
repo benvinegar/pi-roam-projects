@@ -26,6 +26,12 @@ const EXPORT = "Export review comments";
 const CLIPS = "Create the announcement clips";
 const NOTES = "Write the release notes for people who skipped a version";
 
+/** The orchestrator settles both threads that are done, once the test gives the sign. */
+const SETTLE = `if (await given("settle")) {
+	await tools.benv__projects__project__note({ thread: ${JSON.stringify(EXPORT)}, status: "idle", line: "Maya merges it with the next release" });
+	await tools.benv__projects__project__note({ thread: ${JSON.stringify(NOTES)}, status: "waiting" });
+}`;
+
 /** A `gh` for which every pull request is the reader's own, open, its checks passed. */
 const GH = `#!/bin/sh
 if [ "$1" = api ]; then echo maya; exit; fi
@@ -71,7 +77,9 @@ async function working(options: { readonly viewport?: typeof DESKTOP; readonly v
 				`await spawn(${JSON.stringify(EXPORT)}, "t0t: go"); await spawn(${JSON.stringify(NOTES)}, "t1t: go"); await spawn(${JSON.stringify(CLIPS)}, "t2t: go");`,
 			),
 			"I started three threads: the export, the release notes and the clips.",
-			...Array.from({ length: 20 }, () => "Good, noted."),
+			// The two that are done report in at most two turns, so the third is the test's.
+			...Array.from({ length: 3 }, () => [world.code(SETTLE), "Good, noted."]).flat(),
+			...Array.from({ length: 12 }, () => "Good, noted."),
 		],
 		t0t: [
 			note({
@@ -258,6 +266,20 @@ it("resolves, reopens and stops threads from their row", async () => {
 	await browser.open(href);
 	await browser.settled("[data-projects-thread-view]");
 	assert.match(await browser.text("[data-projects-thread-view] h2"), /Export review comments/);
+});
+
+it("takes a thread off the review once the orchestrator settled it, its pull request still open", async () => {
+	const { world, browser } = await working();
+	await isIn(EXPORT, "ready");
+	await isIn(NOTES, "ready");
+	await browser.wait("document.querySelector('[data-projects-pull=\"open\"]') !== null");
+	await world.go("settle");
+	await world.write("I saw both");
+	await isIn(EXPORT, "idle");
+	await isIn(NOTES, "waiting");
+	assert.equal(await browser.evaluate("document.querySelectorAll('[data-projects-resolve-row]').length"), 0);
+	assert.ok(await browser.evaluate(`${rowOf(EXPORT)}.textContent.includes("Maya merges it with the next release")`));
+	await shot("settled");
 });
 
 it("has its menu in a sheet on a phone, always in sight", async () => {

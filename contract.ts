@@ -95,6 +95,13 @@ export const PULLS_KEPT = 60;
  */
 export const ThreadStatus = oneOf("ready", "waiting");
 
+/**
+ * The threads the orchestrator said have nothing for a person, by conversation, and when: an open pull request alone
+ * doesn't make those ready for review. Until the thread says it is, or its pull request has news.
+ */
+export const Settled = map(int<EpochMs>({ min: 0 }));
+export type Settled = Static<typeof Settled>;
+
 /** What a thread made, and how it says its work stands. */
 export const Output = obj({
 	status: opt(ThreadStatus),
@@ -318,7 +325,7 @@ const ProjectKindV1 = projectsPlugin.thing("project", {
 });
 
 /** Version 2: the models threads run on. */
-export const ProjectKind = ProjectKindV1.evolve((e) =>
+const ProjectKindV2 = ProjectKindV1.evolve((e) =>
 	e
 		.addState("threadModels", ThreadModels)
 		/** Chooses who chooses, puts a model on the list, or takes one off it; what isn't given stays. */
@@ -362,6 +369,58 @@ export const ProjectKind = ProjectKindV1.evolve((e) =>
 				"setView",
 				"removeView",
 				"setThreadModels",
+			],
+		}),
+);
+
+/** Version 3: where a thread stands is the orchestrator's to say too. */
+export const ProjectKind = ProjectKindV2.evolve((e) =>
+	e
+		.addState("settled", Settled)
+		/** Says where a thread stands, with a new line if given; `idle`: there is nothing in it for a person. */
+		.addMethod(
+			"setStanding",
+			obj({
+				conversation: ConversationKey,
+				status: oneOf("ready", "waiting", "idle"),
+				line: opt(str({ min: 1, max: NOTE_MAX })),
+			}),
+			nul(),
+		)
+		/** A thread got new work: what it said of the work before holds no more. */
+		.addMethod("workBegan", obj({ conversation: ConversationKey }), nul())
+		.changeTick("read", {
+			gives: [
+				"goal",
+				"notes",
+				"plans",
+				"files",
+				"pins",
+				"outputs",
+				"pulls",
+				"refreshPulls",
+				"memory",
+				"reacts",
+				"places",
+				"views",
+				"threadModels",
+				"settled",
+			],
+		})
+		.changeTick("write", {
+			gives: [
+				"read",
+				"setNote",
+				"setPlan",
+				"addFiles",
+				"addPulls",
+				"remember",
+				"editMemory",
+				"pullNews",
+				"newsTold",
+				"showArtifact",
+				"setStanding",
+				"workBegan",
 			],
 		}),
 );
