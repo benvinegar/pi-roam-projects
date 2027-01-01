@@ -16,6 +16,9 @@ write to.
 
 - A menu on each thread in the panel, by right click or its **⋯**: **Resolve**, **Reopen** or **Stop**, whichever fits,
   **Mark as unread** and **Copy link**. Threads under **Ready for review** also have **Resolve** right on the row.
+- **Projects has a page in Pi's settings.** It lists your projects, each opening the settings behind its gear, and has the
+  defaults for new ones: thread models, machines and pull requests. A project copies them when it is made, so changing them
+  changes no project you have. Where a new project starts stays with Pi's own **Session defaults**.
 - Choose which models threads run on, behind the gear under **Thread models**: the same as the orchestrator, as before;
   any the orchestrator picks for each thread; or only those you list. Thanks to @ArthurFranckPat (#2).
 - A thread's card shows its model and thinking level.

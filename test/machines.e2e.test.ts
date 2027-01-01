@@ -22,6 +22,7 @@ import { ProjectKind } from "../contract.ts";
 import { knownConflicts } from "./card-conflicts.ts";
 import { MODELS, modelsByTask } from "./models-by-task.ts";
 import { pluginCopy } from "./plugin-copy.ts";
+import { UNREACHED } from "./unreached.ts";
 
 const run = (command: string, ...args: string[]) =>
 	execFileSync(command, args, { encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "ignore"] });
@@ -39,14 +40,6 @@ const KEYS = (() => {
 	}
 })();
 const SSH = { skip: KEYS === undefined && "needs `ssh 127.0.0.1` without a password" };
-
-/** The key of a host nobody reaches. */
-const UNREACHED = `ssh-ed25519 ${Buffer.concat([
-	Buffer.from([0, 0, 0, 11]),
-	Buffer.from("ssh-ed25519"),
-	Buffer.from([0, 0, 0, 32]),
-	Buffer.alloc(32, 7),
-]).toString("base64")}`;
 
 let base: string;
 let copy: Awaited<ReturnType<typeof pluginCopy>>;
