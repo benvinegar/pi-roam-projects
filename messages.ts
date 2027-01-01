@@ -323,7 +323,7 @@ export const messages = projectsPlugin.messages({
 		outcomeFailed: " · fehlgeschlagen",
 		outcomeStopped: " · gestoppt",
 		working: "Arbeitet",
-		quietFor: (time: string) => `seit ${time} still`,
+		quietFor: (time: string) => `seit ${time} ohne Aktivität`,
 		minutes: (count: number) => `${count} Min.`,
 		hours: (hours: number, minutes: number) => (minutes === 0 ? `${hours} Std.` : `${hours} Std. ${minutes} Min.`),
 		days: (count: number) => (count === 1 ? "1 Tag" : `${count} Tagen`),
