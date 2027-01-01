@@ -3,6 +3,14 @@
 A project is a session whose agent, the orchestrator, gives work to threads: agents of their own that you can read and
 write to.
 
+## [Unreleased]
+
+### Added
+
+- Choose which models threads run on, behind the gear under **Thread models**: the same as the orchestrator, as before;
+  any the orchestrator picks for each thread; or only those you list. Thanks to @ArthurFranckPat (#2).
+- A thread's card shows its model and thinking level.
+
 ## [0.9.2]
 
 ### Added

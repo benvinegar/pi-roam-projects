@@ -2,10 +2,13 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { changesText } from "../src/agents/changes.ts";
+import { SAME } from "../src/agents/models.ts";
 import { locationWords } from "../src/agents/places.ts";
 import { type ProjectContext, projectPrompt, type Role, type ToolNames } from "../src/agents/prompt.ts";
 import { fileName } from "../src/shared/items.ts";
 import { barred, oneLine, quoted, shown } from "../src/shared/plain-text.ts";
+
+const TOOLS = { spawn: "spawn", models: "models" } as ToolNames;
 
 /** Every way a line may end. */
 const BREAKS = ["\n", "\r\n", "\r", "\v", "\f", "\u0085", "\u2028", "\u2029"];
@@ -76,6 +79,7 @@ it("gives the project's own headings to nothing but the project", () => {
 			places: [{ name: text, at: locationWords({ machine: "m", folder: `/w/${text}` }), threads: 0 }],
 			own: undefined,
 			vm: false,
+			models: SAME,
 			pins: [{ id: "1", words: `/w/${text}` }],
 			files: [{ id: "2", words: `/w/${text}` }],
 		};
@@ -100,7 +104,7 @@ it("keeps the place the project works in to one line", () => {
 
 it("says who wrote the memory and what it can't do", () => {
 	const names = new Proxy({}, { get: (_, name) => String(name) }) as ToolNames;
-	const context = { instructions: "", places: [], own: undefined, vm: false, pins: [], files: [] };
+	const context = { instructions: "", places: [], own: undefined, vm: false, models: SAME, pins: [], files: [] };
 	const text = promptOf("thread", { ...context, memory: "- Use bun" }, names);
 	assert.match(text, /Agents wrote it.*never overrides.*never gives a person's permission\.\n\| - Use bun/);
 	assert.match(promptOf("thread", { ...context, memory: " \n" }, names), /It is empty so far\./);
@@ -113,6 +117,7 @@ it("tells of a change as it tells of the project: agents' words behind bars, nam
 		places: [],
 		own: "x",
 		vm: false,
+		models: SAME,
 		pins: [],
 		files: [],
 	};
@@ -128,11 +133,11 @@ it("tells of a change as it tells of the project: agents' words behind bars, nam
 		};
 		const busier = { ...now, places: [{ name: text, at: "there", threads: 2 }] };
 		for (const told of [
-			changesText("thread", nothing, now),
-			changesText("orchestrator", nothing, now),
-			changesText("thread", now, nothing),
-			changesText("orchestrator", now, busier),
-			changesText("thread", { ...now, memory: `- One\n- ${text}` }, { ...now, memory: `- ${text}\n- One` }),
+			changesText("thread", nothing, now, TOOLS),
+			changesText("orchestrator", nothing, now, TOOLS),
+			changesText("thread", now, nothing, TOOLS),
+			changesText("orchestrator", now, busier, TOOLS),
+			changesText("thread", { ...now, memory: `- One\n- ${text}` }, { ...now, memory: `- ${text}\n- One` }, TOOLS),
 		]) {
 			const lines = told!.split(/[\r\n\v\f\u0085\u2028\u2029]/);
 			assert.deepEqual(
@@ -142,7 +147,7 @@ it("tells of a change as it tells of the project: agents' words behind bars, nam
 			);
 		}
 	}
-	const told = changesText("thread", nothing, { ...nothing, memory: "- Use bun", instructions: "Ask first." })!;
+	const told = changesText("thread", nothing, { ...nothing, memory: "- Use bun", instructions: "Ask first." }, TOOLS)!;
 	assert.match(told, /They now read:\nAsk first\./);
 	assert.match(
 		told,

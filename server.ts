@@ -18,6 +18,7 @@ import { Gives, serveMarks, serveSelections, thingServer } from "@earendil-works
 import {
 	FILES_KEPT,
 	GOAL_MAX,
+	LISTED_MODELS_MAX,
 	Listed,
 	MEMORY_MAX,
 	Notes,
@@ -35,12 +36,14 @@ import {
 	type PullState,
 	Pulls,
 	SessionItems,
+	ThreadModels,
 	VIEWS_KEPT,
 	View,
 	Watch,
 } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
+import { sameModel } from "./src/agents/models.ts";
 import { outputsOnce, pullAddresses, watchedOnce } from "./src/pull-requests/address.ts";
 import { followed, isOlder, MISSED_MAX, newsOf, newWords, type PullNow, told } from "./src/pull-requests/news.ts";
 import { nextAsked, readPulls, wordOfWriter } from "./src/pull-requests/pulls.ts";
@@ -81,6 +84,12 @@ const Memory = projectsPlugin.thingValue(ProjectKind, "memory", {
 });
 
 const Reacts = projectsPlugin.thingValue(ProjectKind, "reacts", { version: 1, schema: bool(), empty: true });
+
+const StoredThreadModels = projectsPlugin.thingValue(ProjectKind, "thread-models", {
+	version: 1,
+	schema: ThreadModels,
+	empty: { choose: "same", only: [] } as ThreadModels,
+});
 
 const Places = projectsPlugin.thingValue(ProjectKind, "places", { version: 1, schema: arr(Place), empty: [] });
 
@@ -123,6 +132,7 @@ export default defineFacet((host) => {
 			StoredPulls,
 			Memory,
 			Reacts,
+			StoredThreadModels,
 			StoredWatch,
 			Heard,
 			Since,
@@ -147,6 +157,7 @@ export default defineFacet((host) => {
 			const pulls = StoredPulls.at(self, thing);
 			const memory = Memory.at(self, thing);
 			const reacts = Reacts.at(self, thing);
+			const threadModels = StoredThreadModels.at(self, thing);
 			const places = Places.at(self, thing);
 			const views = Views.at(self, thing);
 			const watch = StoredWatch.at(self, thing);
@@ -179,6 +190,7 @@ export default defineFacet((host) => {
 				pulls: () => pulls.value,
 				memory: () => memory.value,
 				reacts: () => reacts.value,
+				threadModels: () => threadModels.value,
 				places: () => places.value,
 				views: () =>
 					self.derive([views.value, given], ([all, seen]) =>
@@ -307,6 +319,16 @@ export default defineFacet((host) => {
 				},
 				setReacts: async ({ reacts: on }, ctx) => {
 					await reacts.update(() => on, ctx);
+					return null;
+				},
+				setThreadModels: async ({ choose, add, remove }, ctx) => {
+					await threadModels.update((before) => {
+						const left = before.only.filter((model) => remove === undefined || !sameModel(model, remove));
+						const only = add === undefined || left.some((model) => sameModel(model, add)) ? left : [...left, add];
+						if (only.length > LISTED_MODELS_MAX)
+							throw forbidden(`projects: at most ${LISTED_MODELS_MAX} models can be listed: remove one first`);
+						return { choose: choose ?? before.choose, only };
+					}, ctx);
 					return null;
 				},
 				pullNews: async (_args, ctx) => {

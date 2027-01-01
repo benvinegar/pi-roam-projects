@@ -15,6 +15,7 @@ import {
 	map,
 	marked,
 	method,
+	nul,
 	obj,
 	oneOf,
 	opt,
@@ -27,7 +28,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { FilePath } from "@earendil-works/pi-roam/v1/files";
-import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { ConversationKey, MODEL_CHOICE_FIELDS } from "@earendil-works/pi-roam/v1/harness";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
@@ -39,6 +40,27 @@ export const NOTE_MAX = 160;
 
 /** The longest goal. It is in every request of the orchestrator and its threads. */
 export const GOAL_MAX = 4_000;
+
+/** How many models a person can list for threads. */
+export const LISTED_MODELS_MAX = 20;
+
+/** A model a person listed for threads, with its name then: shown while the model isn't on offer. */
+export const ListedModel = obj({
+	provider: MODEL_CHOICE_FIELDS.provider,
+	model: MODEL_CHOICE_FIELDS.model,
+	name: str({ max: 200 }),
+});
+export type ListedModel = Static<typeof ListedModel>;
+
+/**
+ * Who chooses the model of a thread: nobody, it starts on the orchestrator's (`same`); the orchestrator, among all on
+ * offer (`any`); or the orchestrator among those listed (`only`). The list stays while another is chosen.
+ */
+export const ThreadModels = obj({
+	choose: oneOf("same", "any", "only"),
+	only: arr(ListedModel, { max: LISTED_MODELS_MAX }),
+});
+export type ThreadModels = Static<typeof ThreadModels>;
 
 /** Each thread's note by its conversation, and when the thread last wrote it or its plan. */
 export const Notes = map(obj({ line: str({ max: NOTE_MAX }), at: int<EpochMs>({ min: 0 }) }));
@@ -166,7 +188,7 @@ export const Pin = union([
 export type Pin = Static<typeof Pin>;
 
 /** A project: its instructions, its threads' notes, its added files and its pins. */
-export const ProjectKind = projectsPlugin.thing("project", {
+const ProjectKindV1 = projectsPlugin.thing("project", {
 	version: 1,
 	make: { atLeast: editor },
 	state: {
@@ -294,6 +316,55 @@ export const ProjectKind = projectsPlugin.thing("project", {
 		},
 	},
 });
+
+/** Version 2: the models threads run on. */
+export const ProjectKind = ProjectKindV1.evolve((e) =>
+	e
+		.addState("threadModels", ThreadModels)
+		/** Chooses who chooses, puts a model on the list, or takes one off it; what isn't given stays. */
+		.addMethod(
+			"setThreadModels",
+			obj({
+				choose: opt(oneOf("same", "any", "only")),
+				add: opt(ListedModel),
+				remove: opt(obj({ provider: MODEL_CHOICE_FIELDS.provider, model: MODEL_CHOICE_FIELDS.model })),
+			}),
+			nul(),
+		)
+		.changeTick("read", {
+			gives: [
+				"goal",
+				"notes",
+				"plans",
+				"files",
+				"pins",
+				"outputs",
+				"pulls",
+				"refreshPulls",
+				"memory",
+				"reacts",
+				"places",
+				"views",
+				"threadModels",
+			],
+		})
+		.changeTick("edit", {
+			gives: [
+				"read",
+				"setGoal",
+				"addFiles",
+				"removeFile",
+				"setPin",
+				"setMemory",
+				"setReacts",
+				"setPlace",
+				"addView",
+				"setView",
+				"removeView",
+				"setThreadModels",
+			],
+		}),
+);
 
 /** A project's id. */
 export type ProjectId = IdOf<typeof ProjectKind>;

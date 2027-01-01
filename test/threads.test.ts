@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { EpochMs, SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import type { ModelId, ProviderId } from "@earendil-works/pi-roam/v1/providers";
 import type { SubagentRow } from "@earendil-works/pi-roam/v1/sessions";
 import type { Place, ProjectFile } from "../contract.ts";
+import { SAME } from "../src/agents/models.ts";
 import { fileWords, followsMain, machineNamed, notHere, notOwn, threadNow } from "../src/agents/places.ts";
 import { type ProjectContext, projectPrompt, type Role, type ToolNames, waitsForThread } from "../src/agents/prompt.ts";
 import { pullNow } from "../src/pull-requests/pulls.ts";
@@ -52,6 +54,7 @@ const tools = {
 	editMemory: "edit",
 	makeWorktree: "make",
 	removeWorktree: "remove",
+	models: "models",
 };
 
 const names = (group: "needs" | "failed" | "working" | "idle" | "resolved", query?: string) =>
@@ -79,7 +82,16 @@ it("shows the question over the note, and searches both names and lines", () => 
 });
 
 it("tells the two roles apart, and adds what a person gave the project only when there is some", () => {
-	const nothing = { instructions: " ", memory: "", places: [], own: undefined, vm: false, pins: [], files: [] };
+	const nothing = {
+		instructions: " ",
+		memory: "",
+		places: [],
+		own: undefined,
+		vm: false,
+		models: SAME,
+		pins: [],
+		files: [],
+	};
 	assert.match(promptOf("orchestrator", nothing, tools), /you are its orchestrator/);
 	assert.doesNotMatch(promptOf("orchestrator", nothing, tools), /as a person wrote them|Pinned in|Also added/);
 	const context = {
@@ -88,6 +100,7 @@ it("tells the two roles apart, and adds what a person gave the project only when
 		places: [WORKSHOP],
 		own: undefined,
 		vm: false,
+		models: SAME,
 		pins: [{ id: "1", words: "/w/brief.md" }],
 		files: [{ id: "2", words: "/w/a.png" }],
 	};
@@ -95,6 +108,20 @@ it("tells the two roles apart, and adds what a person gave the project only when
 		promptOf("thread", context, tools),
 		/You are a thread[\s\S]*Ship it[\s\S]*- Use bun[\s\S]*Pinned[\s\S]*- \/w\/brief\.md[\s\S]*- \/w\/a\.png$/,
 	);
+});
+
+it("gives each thread the model it runs on", () => {
+	const model = {
+		provider: "anthropic" as ProviderId,
+		model: "claude-sonnet-4-5" as ModelId,
+		thinking: "high" as const,
+	};
+	const withModel = { ...source, open: source.open.map((row, at) => (at === 0 ? { ...row, model } : row)) };
+	const thread = threadGroups(withModel)
+		.get("working")!
+		.find(({ name }) => name === "Render threads");
+	assert.deepEqual(thread?.model, model);
+	assert.equal(threadGroups(source).get("working")![0]?.model, null);
 });
 
 it("knows the calls that would hold the orchestrator", () => {
@@ -230,7 +257,16 @@ it("counts the project's own machine as the only one ticked until the person cha
 });
 
 it("tells the orchestrator of an untouched project to stay on its own machine, and nobody else", () => {
-	const context = { instructions: "", memory: "", places: [], own: "location: home", vm: false, pins: [], files: [] };
+	const context = {
+		instructions: "",
+		memory: "",
+		places: [],
+		own: "location: home",
+		vm: false,
+		models: SAME,
+		pins: [],
+		files: [],
+	};
 	const told = promptOf("orchestrator", context, tools);
 	assert.match(told, /only on this project's own machine[\s\S]*`location: home`[\s\S]*Machines tab/);
 	assert.doesNotMatch(told, /The person chose where threads run/);
@@ -248,6 +284,7 @@ it("tells only a thread on a machine with VMs to use one, and only the orchestra
 		places: [WORKSHOP],
 		own: "location: home",
 		vm: true,
+		models: SAME,
 		pins: [],
 		files: [],
 	};

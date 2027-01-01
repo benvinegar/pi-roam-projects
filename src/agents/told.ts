@@ -30,7 +30,8 @@ import { type OpenHarness, shownText } from "@earendil-works/pi-roam/v1/worker/h
 import { ChangesEntry } from "../../contract.ts";
 import { projectsPlugin } from "../../plugin.ts";
 import { changesText } from "./changes.ts";
-import { newsMark, type ProjectContext, type Role } from "./prompt.ts";
+import { type ModelsNow, SAME } from "./models.ts";
+import { newsMark, type ProjectContext, type Role, type ToolNames } from "./prompt.ts";
 
 /** The section's key in the system prompt. */
 export const PROJECT_SECTION = "project";
@@ -57,6 +58,8 @@ type ToldProject = {
 	places: { name: string; at: string; threads: number }[];
 	own?: string;
 	vm: boolean;
+	/** None with what an earlier version told. */
+	models?: { choose: ModelsNow["choose"]; only: { name: string; provider: string; model: string }[] };
 	pins: { id: string; words: string }[];
 	files: { id: string; words: string }[];
 };
@@ -81,6 +84,7 @@ export async function toldSection(
 	role: Role,
 	project: ProjectContext,
 	write: (project: ProjectContext, mark: string) => string,
+	names: ToolNames,
 	context: Context,
 ): Promise<string> {
 	const has = shownText(shown, PROJECT_SECTION);
@@ -91,7 +95,7 @@ export async function toldSection(
 		const { told } = (await harness.durable.snapshot(ToldDoc, conversationId, context)) ?? {};
 		const fixed = (mark: string) => hash(write(NOTHING, mark));
 		if (has !== undefined && told !== undefined && told.fixed === fixed(told.mark) && holds(told, has, view)) {
-			const text = changesText(role, contextOf(told.project), project);
+			const text = changesText(role, contextOf(told.project), project, names);
 			// The run answers this one: a user's message or a tool's result.
 			const at = view.contributions.findLastIndex((messages) => messages.some(({ role }) => role !== "system"));
 			const newest = view.entries[at];
@@ -218,24 +222,30 @@ const NOTHING: ProjectContext = {
 	places: [],
 	own: undefined,
 	vm: false,
+	models: SAME,
 	pins: [],
 	files: [],
 };
 
 /** `project` as it is stored. */
-function kept({ instructions, memory, places, own, vm, pins, files }: ProjectContext): ToldProject {
+function kept({ instructions, memory, places, own, vm, models, pins, files }: ProjectContext): ToldProject {
 	return {
 		instructions,
 		memory,
 		places: places.map((place) => ({ ...place })),
 		...(own === undefined ? {} : { own }),
 		vm,
+		models: { choose: models.choose, only: models.only.map((model) => ({ ...model })) },
 		pins: pins.map((pin) => ({ ...pin })),
 		files: files.map((file) => ({ ...file })),
 	};
 }
 
-const contextOf = ({ own, ...project }: ToldProject): ProjectContext => ({ ...project, own });
+const contextOf = ({ own, models, ...project }: ToldProject): ProjectContext => ({
+	...project,
+	own,
+	models: models ?? SAME,
+});
 
 function hash(text: string): string {
 	return createHash("sha256").update(text).digest("base64url");

@@ -1142,3 +1142,70 @@
 	inline-size: 1rem;
 	block-size: 1rem;
 }
+
+/* Which models threads run on: three choices, and under the last its list. */
+.models,
+.modelList {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+
+.models {
+	gap: var(--semantic-dimension-space-gap-small);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.modelsTitle {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: inherit;
+}
+
+.modelChoices {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+/* In line with the words of the choices above. */
+.modelList {
+	padding-inline-start: 2rem;
+}
+
+.modelRow {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: var(--semantic-dimension-size-large);
+}
+
+.modelName {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.modelAbout {
+	color: var(--semantic-color-text-secondary);
+}
+
+.modelRow > .modelAbout {
+	flex: none;
+}
+
+.modelRow > button {
+	margin-inline-start: auto;
+}
+
+.modelChoices label,
+.modelChoices label *,
+.modelAdd {
+	font: inherit;
+}
+
+.modelAdd {
+	align-self: start;
+	margin-inline-start: -0.75rem;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}

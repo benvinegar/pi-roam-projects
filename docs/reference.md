@@ -5,6 +5,7 @@ session's subagents. This is separate from Pi's own projects, which are folders 
 
 - [The sidebar](#the-sidebar)
 - [Threads](#threads)
+- [Thread models](#thread-models)
 - [Pull requests](#pull-requests)
 - [Context](#context)
 - [Machines](#machines)
@@ -89,6 +90,23 @@ A thread that changes code makes a branch and a worktree under `~/.pi-projects` 
 there yet, it is cloned first. The worktree is removed when the work is merged or dropped, and never while it holds
 uncommitted changes, commits that no branch, tag or remote has, or ignored files, such as `.env`, that an install or a
 build wouldn't make again. Agents without Bash make and remove none.
+
+## Thread models
+
+Behind the gear, choose which models threads run on:
+
+| Choice | What happens |
+| --- | --- |
+| Same as orchestrator | A thread starts on the orchestrator's model. Ask for another, and the orchestrator can name it. This is the default. |
+| Orchestrator picks | The orchestrator chooses a model and a thinking level for each thread, among all on offer. |
+| Only these | It chooses among the models you list. Any other is refused, also when a thread changes its own. |
+
+A change holds for what starts from then on: a thread at work keeps its model. You can still give any thread any model in
+its own message box. A listed model that is no longer on offer says "Not available", and agents aren't told of it. With
+none left, threads use the orchestrator's. The list stays when you choose something else.
+
+The orchestrator's own model is the one in the message box. Point at a thread's name in the conversation to see which model
+it runs on, and its thinking level.
 
 ## Pull requests
 
@@ -177,7 +195,8 @@ The orchestrator is told to give work to threads and stay free to talk. Calls th
 refused. Before the report of a run it didn't start, it is told who or what did. Threads are told to keep their line in the list current, and to ask you when only you can decide.
 
 Every agent starts with the project as it stands: your instructions, the whole shared memory, pins and files, each file
-with the name of its machine, and, for the orchestrator, the machines with how many open threads each has. That text then
+with the name of its machine, and, for the orchestrator, the machines with how many open threads each has and which models threads
+run on. That text then
 stays as it is, because a provider's prompt cache holds only what comes before the first change. When something changes,
 each agent is told just that with its next request, ahead of the message or the tool's result it is about to answer. Such
 news begins with a mark that only the agent's own prompt names, so other text it reads doesn't pass for it. Several

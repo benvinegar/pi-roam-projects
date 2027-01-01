@@ -25,6 +25,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { Machines } from "@earendil-works/pi-roam/v1/environments";
 import { type ConversationKey, inputAuthor, saidParts } from "@earendil-works/pi-roam/v1/harness";
+import type { ProviderId } from "@earendil-works/pi-roam/v1/providers";
 import { AgentConversation, AgentKind, SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	callAnswer,
@@ -71,6 +72,8 @@ export async function openWorld(
 
 	let pi: WorkspaceId;
 	let workspace: WorkspaceId;
+	let provider: ThingId;
+	let scripted: string;
 	const session = () => sessionOf(workspace);
 	const agentOf = async (ctx: Ctx<PiRoamPrincipal>) => {
 		const things = await ctx.get(ThingsList, { workspace, kind: AgentKind.name, from: "" });
@@ -117,11 +120,14 @@ ${body}`,
 			workspace = await as(async (ctx) => {
 				const top = await ctx.get(Workspace, { workspace: PI_WORKSPACE });
 				pi = top.info.value.workspace;
-				const provider = await top.makeThing!(
-					{ kind: `${MODELS}.faux` as KindName, name: "Faux", input: { script: [JSON.stringify(scripts)] } },
-					ctx,
-				);
-				const model = { provider: provider.thing, model: ids.model("faux-1"), thinking: "off" } as const;
+				scripted = JSON.stringify(scripts);
+				provider = (
+					await top.makeThing!(
+						{ kind: `${MODELS}.faux` as KindName, name: "Faux", input: { script: [scripted] } },
+						ctx,
+					)
+				).thing;
+				const model = { provider, model: ids.model("faux-1"), thinking: "off" } as const;
 				const made = await top.makeWorkspace!(
 					{ kind: SessionWorkspace.name, name: "Films", input: { model } } as never,
 					ctx,
@@ -129,6 +135,31 @@ ${body}`,
 				return (made as { workspace: WorkspaceId }).workspace;
 			});
 			if (options.plain !== true) await world.makeProject();
+		},
+		/** The model provider the session started with, whose models are `faux-1` and `faux-thinking`. */
+		get provider() {
+			return provider as string as ProviderId;
+		},
+		/** Another provider with the same two models and scripts. */
+		addProvider: (name: string): Promise<ProviderId> =>
+			as(async (ctx) => {
+				const top = await ctx.get(Workspace, { workspace: PI_WORKSPACE });
+				const input = { script: [scripted] };
+				const made = await top.makeThing!({ kind: `${MODELS}.faux` as KindName, name, input }, ctx);
+				return made.thing as string as ProviderId;
+			}),
+		removeProvider: (gone: ProviderId) =>
+			as(async (ctx) => {
+				const top = await ctx.get(Workspace, { workspace: PI_WORKSPACE });
+				await top.removeThing!({ thing: gone as string as ThingId }, ctx);
+			}),
+		/** The model and thinking level of a thread. */
+		runsOn: async (thread: string) => {
+			const conversation = await world.thread(thread);
+			return as(async (ctx) => {
+				const { rows } = await until((await agentOf(ctx)).subagents!, (list) => list !== undefined, ctx);
+				return rows.find((row) => row.conversation === conversation)?.model;
+			});
 		},
 		makeProject: () =>
 			as(async (ctx) => {
