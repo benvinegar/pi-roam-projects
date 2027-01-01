@@ -5,6 +5,7 @@ session's subagents. This is separate from Pi's own projects, which are folders 
 
 - [The sidebar](#the-sidebar)
 - [Threads](#threads)
+- [Thread models](#thread-models)
 - [Pull requests](#pull-requests)
 - [Context](#context)
 - [Machines](#machines)
@@ -55,7 +56,8 @@ when you point at the row or reach it with the keyboard, and always on a touch s
 Pi can't rename or delete a thread: it keeps its name, and goes with its session.
 
 A thread at work that did nothing for ten minutes says how long: "Working, quiet for 38 min". It may hang, or wait for a long
-build: each finished step counts as news, what a command prints meanwhile does not. **Stop** beside it ends its run, as Stop
+build: each finished step counts as news, and each time the thread updates its line or ticks off a step. What a command
+prints meanwhile does not. **Stop** beside it ends its run, as Stop
 in the thread does, without asking, and leaves its files as they are. The orchestrator hears of the stop, never of the quiet.
 A thread that said nothing at all since you first saw it says "No news since it started" after two minutes and stands under
 Idle: its start may have failed, or its news got lost. Open it to see.
@@ -86,8 +88,25 @@ shows the card. A line above the composer names the threads that work now.
 
 A thread that changes code makes a branch and a worktree under `~/.pi-projects` on its machine. If the repository isn't
 there yet, it is cloned first. The worktree is removed when the work is merged or dropped, and never while it holds
-uncommitted changes or ignored files, such as `.env`, that an install or a build wouldn't make again. Agents without Bash
-make and remove none.
+uncommitted changes, commits that no branch, tag or remote has, or ignored files, such as `.env`, that an install or a
+build wouldn't make again. Agents without Bash make and remove none.
+
+## Thread models
+
+Behind the gear, choose which models threads run on:
+
+| Choice | What happens |
+| --- | --- |
+| Same as orchestrator | A thread starts on the orchestrator's model. Ask for another, and the orchestrator can name it. This is the default. |
+| Orchestrator picks | The orchestrator chooses a model and a thinking level for each thread, among all on offer. |
+| Only these | It chooses among the models you list. Any other is refused, also when a thread changes its own. |
+
+A change holds for what starts from then on: a thread at work keeps its model. You can still give any thread any model in
+its own message box. A listed model that is no longer on offer says "Not available", and agents aren't told of it. With
+none left, threads use the orchestrator's. The list stays when you choose something else.
+
+The orchestrator's own model is the one in the message box. Point at a thread's name in the conversation to see which model
+it runs on, and its thinking level.
 
 ## Pull requests
 
@@ -100,7 +119,8 @@ opened one is told when
 - its branch conflicts, or
 - someone who can write to the repository reviews it or comments.
 
-It follows only those written by the account signed in to `gh` where Pi runs, the newest two hundred of a project, until
+It follows only those made while that command ran (give or take an hour, as clocks differ) and written by the account signed
+in to `gh` where Pi runs, the newest two hundred of a project, until
 they are merged or closed. One that can't be read for about two hours is followed no more.
 
 Who can write to a repository is what GitHub says, and it says so only to accounts that can write there too. In a repository
@@ -175,7 +195,8 @@ The orchestrator is told to give work to threads and stay free to talk. Calls th
 refused. Before the report of a run it didn't start, it is told who or what did. Threads are told to keep their line in the list current, and to ask you when only you can decide.
 
 Every agent starts with the project as it stands: your instructions, the whole shared memory, pins and files, each file
-with the name of its machine, and, for the orchestrator, the machines with how many open threads each has. That text then
+with the name of its machine, and, for the orchestrator, the machines with how many open threads each has and which models threads
+run on. That text then
 stays as it is, because a provider's prompt cache holds only what comes before the first change. When something changes,
 each agent is told just that with its next request, ahead of the message or the tool's result it is about to answer. Such
 news begins with a mark that only the agent's own prompt names, so other text it reads doesn't pass for it. Several
@@ -183,8 +204,8 @@ changes while it rests are told at once, and nobody is woken for them. The conve
 compaction or a handoff an agent starts with the whole project again.
 
 The exact words are in [`src/agents/prompt.ts`](../src/agents/prompt.ts) and
-[`src/agents/changes.ts`](../src/agents/changes.ts). The interface texts in [`messages.ts`](../messages.ts) are
-localized, in English and German (`de`); the prompts and tool descriptions stay English.
+[`src/agents/changes.ts`](../src/agents/changes.ts). The interface texts in [`messages.ts`](../messages.ts) are localized,
+in English and German (`de`); the prompts and tool descriptions stay English.
 
 ## Tools for agents
 
@@ -225,6 +246,18 @@ npm test
 
 `PROJECTS_SHOTS=<folder> npm test` keeps a screenshot of each step of the end-to-end tests. Two tests need a second
 machine, which is yours over SSH: they are skipped unless `ssh 127.0.0.1` works without a password.
+
+### Add or correct a language
+
+The texts people read are in [`messages.ts`](../messages.ts), and English is the source. A new or changed text needs only
+its English: Pi shows that wherever a language lacks a text, so a translation can follow later.
+
+- To correct a text, change the words between the quotes and keep every `${…}`. To add a language, add its code, such as
+  `fr`, after `de` with the texts you have. It needn't be complete.
+- Use the words Pi Roam itself uses. Its translations, and a glossary for each language, are in
+  `node_modules/@earendil-works/pi-roam/plugins/translations/catalogs`.
+- `npm run translations` lists what a language lacks, and the texts whose English changed after their translation.
+  `npm test` fails only on a text that English doesn't have, or one with other values than the English.
 
 ### Run it from a folder
 

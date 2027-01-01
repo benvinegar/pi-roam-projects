@@ -7,8 +7,9 @@ import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, type ThingId, until } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import type { ModelId, ProviderId } from "@earendil-works/pi-roam/v1/providers";
 import { ids, type KindServer, kindServer, within } from "@earendil-works/pi-roam/v1/testing";
-import { ProjectKind, VIEWS_KEPT } from "../contract.ts";
+import { LISTED_MODELS_MAX, ProjectKind, VIEWS_KEPT } from "../contract.ts";
 import { projectsPlugin } from "../plugin.ts";
 import server from "../server.ts";
 
@@ -102,6 +103,41 @@ it("names an artifact by its own name, and only to those who may see it", async 
 	});
 });
 
+it("lets an Editor choose the models threads run on, and a Viewer only read them", async () => {
+	const ann = await k.person("Ann");
+	const vic = await k.person("Vic");
+	const project = await k.thingIn(k.pi);
+	await k.role(k.pi, project, { kind: "person", person: ann.person }, "editor");
+	await k.role(k.pi, project, { kind: "person", person: vic.person }, "viewer");
+	const at = (model: string) => ({ provider: "01" as ProviderId, model: model as ModelId, name: model });
+	const [big, small] = [at("big"), at("small")];
+	await k.holding(ann, k.pi, project, async (ref, ctx) => {
+		const now = () => ref.threadModels!.value;
+		assert.deepEqual(now(), { choose: "same", only: [] }, "nothing changes for who never touches it");
+		const set = async (change: Parameters<NonNullable<typeof ref.setThreadModels>>[0], ...only: unknown[]) => {
+			await ref.setThreadModels!(change, ctx);
+			await until(
+				ref.threadModels!,
+				(chosen) => JSON.stringify(chosen.only) === JSON.stringify(only),
+				within("the models", ctx),
+			);
+		};
+		await set({ choose: "only", add: big }, big);
+		await set({ add: small }, big, small);
+		await set({ add: { ...big, name: "again" } }, big, small);
+		// The list waits while another is chosen.
+		await set({ choose: "any" }, big, small);
+		await set({ remove: { provider: big.provider, model: big.model } }, small);
+		assert.equal(now().choose, "any");
+		for (let index = 1; index < LISTED_MODELS_MAX; index++) await ref.setThreadModels!({ add: at(`m${index}`) }, ctx);
+		await assert.rejects(ref.setThreadModels!({ add: at("one more") }, ctx), /at most/);
+	});
+	await k.holding(vic, k.pi, project, async (ref, ctx) => {
+		await until(ref.threadModels!, ({ choose }) => choose === "any", within("the choice", ctx));
+		assert.equal(ref.setThreadModels, undefined);
+	});
+});
+
 it("makes one project where one is made", async () => {
 	await k.thingIn(k.pi);
 	await assert.rejects(k.thingIn(k.pi), /a project already/);
@@ -119,6 +155,25 @@ it("keeps what an agent writes on one line each: its note, its steps, a line of 
 		await until(ref.memory!, (memory) => memory === "- Films are 1080p", within("the memory", ctx));
 		await until(ref.notes!, (notes) => notes[conversation]?.line === "Cut and ready", within("the note", ctx));
 		await until(ref.plans!, (plans) => plans[conversation]?.steps[0] === "Cut it", within("the steps", ctx));
+	});
+});
+
+it("dates a thread's note by its steps too, and makes none for steps alone", async () => {
+	const session = ids.session("s1");
+	const where = await k.workspace(session);
+	const project = await k.thingIn(where);
+	await k.holding({ kind: "worker", session }, where, project, async (ref, ctx) => {
+		const [wrote, silent] = ["2", "3"] as ConversationKey[];
+		await ref.setPlan!({ conversation: silent!, steps: ["Cut it"] }, ctx);
+		await ref.setNote!({ conversation: wrote!, line: "Cutting" }, ctx);
+		const { at } = (await until(ref.notes!, (notes) => notes[wrote!] !== undefined, within("the note", ctx)))[
+			wrote!
+		]!;
+		await new Promise((done) => setTimeout(done, 5));
+		await ref.setPlan!({ conversation: wrote!, steps: ["Cut it", "Share it"], done: 1 }, ctx);
+		const after = await until(ref.notes!, (notes) => notes[wrote!]!.at > at, within("its new time", ctx));
+		assert.equal(after[wrote!]!.line, "Cutting");
+		assert.deepEqual(Object.keys(after), [wrote]);
 	});
 });
 
@@ -166,4 +221,27 @@ it("keeps what it knows of a pull request while GitHub can't be read", async (t)
 		await project.pullNews!({}, ctx);
 		await until(project.pulls!, (all) => all[url]!.is.state === "merged", within("the next good read", ctx));
 	}, context);
+});
+
+it("corrects a memory line as agents read it, and keeps no line, step or note that says nothing", async () => {
+	const session = ids.session("s1");
+	const where = await k.workspace(session);
+	const project = await k.thingIn(where);
+	const ann = await k.person("Ann");
+	await k.role(where, project, { kind: "person", person: ann.person }, "editor");
+	await k.holding(ann, where, project, (ref, ctx) =>
+		ref.setMemory!({ memory: "- Films\u200b are\u2060 720p\n- Cut\u202e it", was: "" }, ctx),
+	);
+	await k.holding({ kind: "worker", session }, where, project, async (ref, ctx) => {
+		const conversation = "2" as ConversationKey;
+		await ref.editMemory!({ old: "Films are 720p", new: "Films are\u200b 1080p" }, ctx);
+		await until(ref.memory!, (memory) => memory === "- Films are 1080p\n- Cut it", within("the memory", ctx));
+		await ref.editMemory!({ old: "Cut\u200b it", new: "Cut them" }, ctx);
+		await until(ref.memory!, (memory) => memory === "- Films are 1080p\n- Cut them", within("the memory", ctx));
+		const nothing = "\u200b \u2060";
+		await assert.rejects(ref.editMemory!({ old: "\u200b", new: "x" }, ctx), /exactly once/);
+		await assert.rejects(ref.remember!({ line: nothing }, ctx), /says nothing/);
+		await assert.rejects(ref.setNote!({ conversation, line: nothing }, ctx), /says nothing/);
+		await assert.rejects(ref.setPlan!({ conversation, steps: ["Cut", nothing] }, ctx), /says nothing/);
+	});
 });

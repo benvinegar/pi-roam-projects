@@ -65,11 +65,19 @@ const MADE_AGAIN = [
 
 /**
  * `$1` a worktree's folder, `$2` what may go (`MADE_AGAIN`). Both it and the folder the worktrees are kept in are compared
- * with every link followed. git refuses one with uncommitted work, and keeps its branch; what it ignores it would delete
- * without a word, so that is named here.
+ * with every link followed. git refuses one with uncommitted work, and keeps its branch. What it would delete without a
+ * word is named here: files it ignores, changes it was told to overlook, and commits only this worktree knows of.
  */
 const REMOVE = `set -e
 no() { echo "$1" >&2; exit 1; }
+# The first of the files in $1, a line each, and how many more there are.
+some() {
+	more=$(($(printf '%s\\n' "$1" | wc -l) - 10))
+	[ "$more" -gt 0 ] && more=" and $more more" || more=
+	printf '%s' "$(printf '%s\\n' "$1" | head -10 | paste -sd , - | sed 's/,/, /g')$more"
+}
+# The first of the files in $1 as words for a shell.
+words() { printf '%s\\n' "$1" | head -10 | sed "s/'/'\\\\\\\\''/g; s/.*/'&'/" | paste -sd ' ' -; }
 root=$(cd "$HOME/.pi-projects" 2>/dev/null && pwd -P) || no "not a worktree made here"
 cd -- "$1"
 cd "$(git rev-parse --show-toplevel)"
@@ -83,9 +91,28 @@ own=$(git rev-parse --absolute-git-dir)
 	no "not a worktree made here: remove it with git if it is yours"
 kept=$(git ls-files -z --others --ignored --exclude-standard | tr '\\n\\0' '?\\n' | grep -vE "$2" || true)
 if [ -n "$kept" ]; then
-	more=$(($(printf '%s\\n' "$kept" | wc -l) - 10))
-	[ "$more" -gt 0 ] && more=" and $more more" || more=
-	no "git ignores these files, which would be lost: $(printf '%s\\n' "$kept" | head -10 | paste -sd , - | sed 's/,/, /g')$more. Keep what is needed elsewhere and delete them, then remove the worktree"
+	no "git ignores these files, which would be lost: $(some "$kept"). Keep what is needed elsewhere and delete them, then remove the worktree"
+fi
+# Changes in files marked skip-worktree or assume-unchanged show in no status. A copy of the index without the marks shows
+# them; a file that is only absent, as in a sparse checkout, is no loss. Where git sees changes itself, it refuses below.
+if [ -e "$own/index" ] && git diff --quiet; then
+	index=$(mktemp)
+	trap 'rm -f "$index"' EXIT
+	cp "$own/index" "$index"
+	for mark in --no-skip-worktree --no-assume-unchanged; do
+		git ls-files -z | GIT_INDEX_FILE="$index" git update-index "$mark" -z --stdin
+	done
+	overlooked=$(GIT_INDEX_FILE="$index" git -c core.quotePath=false diff --name-only --diff-filter=d)
+	[ -z "$overlooked" ] ||
+		no "git was told to overlook changes in these files, which would be lost: $(some "$overlooked"). Make git see them again with both of these commands in the worktree's top folder, as one call undoes only one of the marks:
+git update-index --no-skip-worktree -- $(words "$overlooked")
+git update-index --no-assume-unchanged -- $(words "$overlooked")
+Then commit them, or keep them elsewhere and undo them, and remove the worktree"
+fi
+if git rev-parse -q --verify HEAD >/dev/null; then
+	alone=$(git rev-list --count HEAD --not --branches --tags --remotes)
+	[ "$alone" = 0 ] ||
+		no "commits here are on no branch, tag or remote, and would be lost: $alone. Make a branch of them (git switch -c NAME), then remove the worktree"
 fi
 cd "$common"
 # Untracked files count as uncommitted work, whatever the person's git shows of them.

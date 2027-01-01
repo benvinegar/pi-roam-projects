@@ -118,7 +118,7 @@ export function ThreadRow({
 							role="img"
 						/>
 					) : thread.quiet !== undefined ? null : (
-						<TimeAgo at={thread.at} className={styles.threadTime} />
+						<TimeAgo at={thread.active} className={styles.threadTime} />
 					)}
 					{line === undefined ? null : <span className={styles.threadLine}>{line}</span>}
 				</button>

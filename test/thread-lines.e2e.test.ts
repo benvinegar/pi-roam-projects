@@ -465,7 +465,8 @@ it("leaves a session that is no project as Pi draws it", async () => {
 	await browser.settled('[contenteditable="true"]');
 	await browser.type('[contenteditable="true"]', "Start four subagents.");
 	await browser.enter();
-	await answered(2);
+	// One answer is all there surely is: a subagent that is done before it joins the same run instead of starting the next.
+	await answered(1);
 	await browser.wait("document.querySelectorAll('[data-subagent-card]').length === 4");
 	await browser.wait("document.querySelector('[data-transcript-sender=\"subagent\"]')?.checkVisibility()");
 	await browser.wait("document.querySelector('[data-subagents-summary]')?.checkVisibility()");

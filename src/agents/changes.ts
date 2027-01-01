@@ -1,20 +1,38 @@
 // What changed in a project since one of its agents was last told, as the text that tells it. Plain text, no state:
 // `told.ts` knows what each agent was told.
 
-import { barred, linesOf, oneLine } from "../shared/plain-text.ts";
+import { barred, linesOf, shown } from "../shared/plain-text.ts";
+import { modelsChange } from "./models.ts";
 import { openThreads } from "./places.ts";
-import { FILES_LISTED, type Item, items, PINNED, type ProjectContext, placesWords, type Role, VM } from "./prompt.ts";
+import {
+	FILES_LISTED,
+	type Item,
+	items,
+	PINNED,
+	type ProjectContext,
+	placesWords,
+	type Role,
+	type ToolNames,
+	VM,
+} from "./prompt.ts";
 
 /** What stands above the changes. */
 export const HEAD =
 	"The project changed since you were last told. This is only for you to know and asks for no answer.";
 
 /** The text that brings an agent from `before` to `now`; none when nothing it is told of changed. */
-export function changesText(role: Role, before: ProjectContext, now: ProjectContext): string | undefined {
+export function changesText(
+	role: Role,
+	before: ProjectContext,
+	now: ProjectContext,
+	names: ToolNames,
+): string | undefined {
 	const parts = [
 		instructionsChange(before.instructions.trim(), now.instructions.trim()),
 		memoryChange(before.memory, now.memory),
-		...(role === "orchestrator" ? [placesChange(before, now)] : [vmChange(before.vm, now.vm)]),
+		...(role === "orchestrator"
+			? [placesChange(before, now), modelsChange(before.models, now.models, names)]
+			: [vmChange(before.vm, now.vm)]),
 		...pinsChange(before.pins, now.pins),
 		...filesChange(before, now),
 	].filter((part) => part !== undefined);
@@ -61,7 +79,7 @@ function placesChange(before: ProjectContext, now: ProjectContext): string | und
 	if (JSON.stringify(where(before)) !== JSON.stringify(where(now)))
 		return ["Where threads run has changed. This holds now:", ...placesWords(now)].join("\n");
 	if (now.places.every(({ threads }, index) => threads === before.places[index]?.threads)) return undefined;
-	return `Open threads now: ${now.places.map(({ name, threads }) => `${oneLine(name)}: ${openThreads(threads)}`).join("; ")}.`;
+	return `Open threads now: ${now.places.map(({ name, threads }) => `${shown(name).trim()}: ${openThreads(threads)}`).join("; ")}.`;
 }
 
 function vmChange(before: boolean, now: boolean): string | undefined {

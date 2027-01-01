@@ -3,14 +3,32 @@
 A project is a session whose agent, the orchestrator, gives work to threads: agents of their own that you can read and
 write to.
 
-## [Unreleased]
+## [0.10.0]
 
 ### Added
 
 - A menu on each thread in the panel, by right click or its **⋯**: **Resolve**, **Reopen** or **Stop**, whichever fits,
   **Mark as unread** and **Copy link**. Threads under **Ready for review** also have **Resolve** right on the row.
-- German UI texts: the plugin's messages now include a complete `de` catalog alongside English, so the interface
-  follows the host's language. The prompts and tool descriptions stay English.
+- Choose which models threads run on, behind the gear under **Thread models**: the same as the orchestrator, as before;
+  any the orchestrator picks for each thread; or only those you list. Thanks to @ArthurFranckPat (#2).
+- A thread's card shows its model and thinking level.
+- **Projects speaks German.** Its texts follow the language you chose in Pi. What agents are told stays English. Thanks to
+  @dplush (#6).
+
+### Fixed
+
+- A thread that updates its line or ticks off a step while one long script runs no longer shows as quiet. Its own updates
+  count as news now, in the list, above the composer and on its card.
+- A thread's worktree is kept, and the thread told why, also while it holds commits that are on no branch, tag or remote, or
+  changes in files git was told to overlook (`skip-worktree`, `assume-unchanged`).
+- A review or comment by someone who can write to the repository reaches the thread also when many others wrote after them.
+- Very many or very long comments no longer keep a thread from hearing of failed checks and conflicts on its pull request.
+- A thread follows only the pull requests its command opened just then. An older one that the same command listed no longer
+  wakes it. Those followed already stay.
+- Characters nobody sees, or that turn text round, are dropped from memory, notes and steps, and written out (`\u202e`) in
+  the names of files and artifacts. Emoji and right-to-left writing stay as they are. Agents can correct older lines of the
+  memory that hold some.
+- An age of two words ("37 Min." in German) stays on one line on artifact cards and in the lists.
 
 ## [0.9.1]
 

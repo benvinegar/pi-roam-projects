@@ -23,7 +23,7 @@ echo "+ $*" >> calls
 sleep 0.05
 case "$1 $2" in
 "api --hostname") f=$(printf %s "$4" | tr / _); [ -f "$f" ] && cat "$f" ;;
-"pr view") f=$(printf %s "$3" | tr / _); [ -f "$f" ] && cat "$f" ;;
+"pr view") f=$(printf %s "$3" | tr / _); case "$5" in *comments*) [ ! -f "$f.words" ] || f=$f.words ;; esac; [ -f "$f" ] && cat "$f" ;;
 esac
 code=$?
 echo "- $*" >> calls
@@ -216,5 +216,77 @@ it("keeps one set of limits for a pull request, however it is written and wherev
 	assert.deepEqual(
 		(await news()).map(({ url }) => url),
 		[url(6)],
+	);
+});
+
+it("finds who can write to the repository behind any number of people who only read it", async () => {
+	const address = url(8, "maya/readers");
+	const readers = Array.from({ length: 12 }, (_, index) => `reader-${index}`);
+	await onGitHub(address, {
+		comments: [
+			word("mo", "MEMBER", "2026-01-01T00"),
+			...readers.map((login, index) => word(login, "MEMBER", `2026-01-02T${String(index).padStart(2, "0")}`)),
+		],
+	});
+	for (const login of readers) await permission("maya/readers", login, "read");
+	await permission("maya/readers", "mo", "write");
+	await opened(address);
+	const looks = [];
+	for (let look = 0; look < 4; look++) looks.push((await news()).map(({ by }) => by));
+	assert.deepEqual(looks.findLast((by) => by.length > 0) ?? [], ["mo"]);
+	assert.ok((await calls("+ api --hostname github.com repos/")).length <= 13, "nobody is asked about twice");
+});
+
+it("follows the pull request a command made, and none that was there long before", async () => {
+	const failed = { statusCheckRollup: [{ conclusion: "FAILURE" }] };
+	const began = Date.now();
+	const at = (time: number) => new Date(time).toISOString();
+	const [old, made, kept] = [url(1, "maya/ages"), url(2, "maya/ages"), url(3, "maya/ages")];
+	await onGitHub(old, { ...failed, createdAt: at(began - 2 * 86_400_000) });
+	await onGitHub(made, { ...failed, createdAt: at(began + 1_000) });
+	await onGitHub(kept, { ...failed, createdAt: at(began - 2 * 86_400_000) });
+	// One followed since before this was asked stays, also when a command names it again.
+	await opened(kept);
+	await asAgents((ref, ctx) =>
+		ref.addPulls!({ conversation: THREAD, pulls: [old, made, kept], opened: true, since: began }, ctx),
+	);
+	const urls = async () => (await news()).map(({ url }) => url).toSorted();
+	assert.deepEqual(await urls(), [made, kept]);
+	assert.deepEqual(await urls(), [made, kept], "for good");
+});
+
+it("hears of failed checks also while the comments can't be read, and of the comments once they can", async () => {
+	const address = url(9, "maya/crowd");
+	await onGitHub(address, {
+		statusCheckRollup: [{ conclusion: "FAILURE" }],
+		comments: [word("mo", "MEMBER", "2026-01-01")],
+	});
+	await permission("maya/crowd", "mo", "write");
+	// More than one answer may hold: what a call for the comments would bring if it asked for their text.
+	const words = join(bin, `${address.replaceAll("/", "_")}.words`);
+	await writeFile(words, "x".repeat(5 * 1024 * 1024));
+	await opened(address);
+	const [failed, ...none] = await news();
+	assert.deepEqual([failed?.kind, none], ["failed", []]);
+	await asAgents((ref, ctx) => ref.newsTold!({ news: failed! }, ctx));
+	for (let look = 0; look <= MISSED_MAX; look++) await news();
+	await rm(words);
+	assert.deepEqual(
+		(await news()).map(({ kind, by }) => [kind, by]),
+		[["said", "mo"]],
+	);
+	const asked = await calls(`+ pr view ${address} --json `);
+	assert.ok(asked.every((call) => !call.includes("comments") || /--jq .*authorAssociation/.test(call)));
+});
+
+it("asks about who wrote first, first", async () => {
+	const address = url(10, "maya/queue");
+	const people = Array.from({ length: 8 }, (_, index) => word(`person-${index}`, "MEMBER", `2026-01-0${index + 1}`));
+	await onGitHub(address, { comments: people });
+	await permission("maya/queue", "person-0", "write");
+	await opened(address);
+	assert.deepEqual(
+		(await news()).map(({ by }) => by),
+		["person-0"],
 	);
 });

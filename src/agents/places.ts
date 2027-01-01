@@ -2,11 +2,11 @@
 // code.
 
 import type { Place, ProjectFile } from "../../contract.ts";
-import { oneLine } from "../shared/plain-text.ts";
+import { shown } from "../shared/plain-text.ts";
 
 /** A place as a spawn's `location` gives it. */
 export function locationWords({ machine, folder }: { readonly machine: string; readonly folder: string }): string {
-	return oneLine(`location: { machine: ${JSON.stringify(machine)}, folder: ${JSON.stringify(folder)} }`);
+	return shown(`location: { machine: ${JSON.stringify(machine)}, folder: ${JSON.stringify(folder)} }`);
 }
 
 /**

@@ -377,6 +377,20 @@ it("runs a project from its first message to a resolved thread", async () => {
 	await browser.settled('[data-projects-view="gone"]');
 	await browser.wait(`${tabs} === 'Custom view,Custom view'`);
 	await shot("6h-artifact-gone");
+	// The new names change the tabs' width, and the chosen tab is scrolled back into sight a frame or two later: a press in
+	// between lands beside the tab it was meant for.
+	await browser.evaluate(`new Promise((done) => {
+		const row = document.querySelector('[data-projects-tabs]');
+		let [last, frames] = ["", 0];
+		const look = () => {
+			const now = [row.scrollLeft, row.scrollWidth, row.clientWidth].join();
+			frames = now === last ? frames + 1 : 0;
+			last = now;
+			if (frames < 10) requestAnimationFrame(look);
+			else done();
+		};
+		look();
+	})`);
 	await browser.click('[data-projects-tab="threads"]');
 	await browser.settled("[data-projects-thread]");
 	// Resolved from the thread itself: it leaves the open groups and the question stops marking the project.

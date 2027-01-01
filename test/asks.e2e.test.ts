@@ -445,6 +445,112 @@ it("says how long a thread at work has been quiet, and stops it with one press",
 	assert.ok(JSON.stringify(left.entries).includes("half.txt"), "what it did is there");
 });
 
+it("counts what a thread writes from inside one long script as news of it", async () => {
+	const { world, browser } = await asking(
+		{
+			"Create the clips": {
+				asks: 'const note = tools.benv__projects__project__note; await note({ line: "Rendering", steps: ["Render", "Share"] }); await until("step"); await note({ done: 1 }); await until("go");',
+				after: [],
+			},
+			"Check narrow terminals": { asks: ask("Which width?"), after: [] },
+		},
+		{ held: 1 },
+	);
+	const quiet = "document.querySelector('[data-projects-quiet]')";
+	await browser.wait(`document.querySelector('[data-projects-group="working"]')?.textContent.includes("Rendering")`);
+	await pass(38);
+	await browser.wait(`${quiet}?.textContent.includes("quiet for 38 min")`);
+	// It ticks off a step half an hour in, by the clock of the server, which runs in this process.
+	const now = Date.now;
+	try {
+		Date.now = () => now() + 30 * 60_000;
+		await world.go("step");
+		await browser.wait(`${quiet} === null`);
+	} finally {
+		Date.now = now;
+	}
+	assert.equal(await browser.evaluate("document.querySelector('[data-projects-working-quiet]')"), null);
+	assert.match(
+		await browser.text('[data-projects-group="working"] [data-projects-thread]'),
+		/[78]m/,
+		"how long ago that was",
+	);
+	const at = await browser.evaluate<{ x: number; y: number }>(
+		"(() => { const r = document.querySelector('[data-projects-working] button').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; })()",
+	);
+	await browser.call("Input.dispatchMouseEvent", { type: "mouseMoved", ...at });
+	await browser.wait(
+		"document.querySelector('[data-projects-thread-card] [data-projects-stand]')?.textContent.includes('1 of 2 done')",
+	);
+	assert.doesNotMatch(await browser.text("[data-projects-thread-card]"), /quiet/);
+	// Nothing after that: quiet again, from then on.
+	await pass(5);
+	await browser.wait(`/quiet for 1[23] min/.test(${quiet}?.textContent)`);
+	await browser.wait("/quiet for 1[23] min/.test(document.querySelector('[data-projects-working]').textContent)");
+	await browser.wait("/quiet for 1[23] min/.test(document.querySelector('[data-projects-thread-card]').textContent)");
+});
+
+it("keeps an age of two words on one line, beside a name of any length", async () => {
+	const { world, browser } = await asking({
+		"Check narrow terminals and everything else that is narrow": {
+			asks: `const make = tools.pi__markdown_documents__document__make; await make({ name: "Notes", markdown: "# Notes" }); await make({ name: "Everything the release needs before it ships", markdown: "# Release" }); ${ask("Which width?")}`,
+			after: ["DONE."],
+		},
+	});
+	const [question] = await world.asked(1);
+	await world.answer(question!, "80");
+	await browser.wait("document.querySelectorAll('[data-projects-artifact]').length === 2");
+	await browser.wait("document.querySelector('[data-projects-group=\"idle\"] [data-projects-thread]') !== null");
+	// Seen, so that the row says its age in place of the dot.
+	await browser.click("[data-projects-thread]");
+	await browser.settled("[data-projects-thread-view] button");
+	// Not with the mouse: Pi's bar of changed plugins may come up just then and move the page.
+	await browser.evaluate(
+		`document.querySelector('[data-projects-thread-view] [aria-label="Back to threads"]').click()`,
+	);
+	await browser.settled('[data-projects-group="idle"] [data-projects-thread]');
+	await browser.wait("document.querySelector('[data-projects-new-activity]') === null");
+	// Loaded again 37 minutes later, by someone who reads German.
+	await browser.call("Emulation.setUserAgentOverride", {
+		userAgent: await browser.evaluate<string>("navigator.userAgent"),
+		acceptLanguage: "de-DE",
+	});
+	await browser.call("Page.addScriptToEvaluateOnNewDocument", {
+		source: "(() => { const now = Date.now.bind(Date); Date.now = () => now() + 37 * 60_000; })()",
+	});
+	await browser.reload();
+	// Each age: its words, whether it is one line, and whether it lies in its card or row, with nothing pushed out.
+	const ages = () =>
+		browser.evaluate<
+			readonly (readonly [string, boolean, boolean])[]
+		>(`[...document.querySelectorAll("[data-projects-artifact], [data-projects-thread]")].map((box) => {
+			const age = [...box.querySelectorAll("span")].findLast((e) => /^[0-9]+.Min/.test(e.textContent) && e.children.length === 0);
+			if (age === undefined) return ["none in " + box.textContent, false, false];
+			const words = document.createRange();
+			words.selectNodeContents(age);
+			const [a, b] = [age.getBoundingClientRect(), box.getBoundingClientRect()];
+			return [age.textContent, words.getClientRects().length === 1, a.right <= b.right && box.scrollWidth <= box.clientWidth];
+		})`);
+	const check = async (where: string) => {
+		await browser.wait(`document.querySelector("[data-projects-artifact]")?.textContent.includes("Min.")`);
+		const all = await ages();
+		assert.equal(all.length, 3, where);
+		for (const [words, one, inside] of all) {
+			assert.match(words, /^3[678]\sMin\.$/, where);
+			assert.deepEqual([one, inside], [true, true], `${where}: ${words}`);
+		}
+	};
+	await check("desktop");
+	await shot("9-german");
+	await browser.size(PHONE);
+	await browser.evaluate(
+		`[...document.querySelectorAll('[role="tab"]')].find((e) => /Project|Projekt/.test(e.textContent))?.click()`,
+	);
+	await check("phone");
+	assert.equal(await browser.evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+	await shot("9-german-phone");
+});
+
 it("doesn't call a thread nobody heard of working for ever", async () => {
 	const { world, browser } = await asking({ "Create the clips": { asks: ask("Which size?"), after: [] } });
 	await world.unheard("Export review comments");

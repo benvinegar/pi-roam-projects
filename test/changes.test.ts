@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { changesText } from "../src/agents/changes.ts";
-import type { ProjectContext } from "../src/agents/prompt.ts";
+import { SAME } from "../src/agents/models.ts";
+import type { ProjectContext, ToolNames } from "../src/agents/prompt.ts";
 
 const LINES = Array.from({ length: 12 }, (_, index) => `- Scene ${index + 1} is cut and has its sound`);
 const at = (...paths: readonly string[]) => paths.map((path) => ({ id: path, words: `${path} (on mac)` }));
@@ -15,11 +16,13 @@ const BEFORE: ProjectContext = {
 	],
 	own: "location: mac",
 	vm: false,
+	models: SAME,
 	pins: at("/w/brief.md"),
 	files: at("/w/a.png"),
 };
+const NAMES = { spawn: "spawn", models: "models" } as ToolNames;
 const told = (now: Partial<ProjectContext>, role: "orchestrator" | "thread" = "thread", before = BEFORE) =>
-	changesText(role, before, { ...before, ...now })
+	changesText(role, before, { ...before, ...now }, NAMES)
 		?.split("\n\n")
 		.slice(1)
 		.join("\n\n");

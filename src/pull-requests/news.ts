@@ -26,8 +26,18 @@ export function followed(before: Watch, urls: readonly string[], conversation: W
 	return Object.fromEntries([...Object.entries(once), ...added].slice(-FOLLOWED_MAX));
 }
 
+/** How far the clocks of GitHub and of this machine may be apart. */
+const CLOCKS_APART_MS = 3_600_000;
+
+/** Whether a pull request was there before the command that is said to have opened it began, at `since`. */
+export function isOlder({ made }: PullNow, since: number | undefined): boolean {
+	return since !== undefined && made !== undefined && Date.parse(made) < since - CLOCKS_APART_MS;
+}
+
 /** What GitHub says of a pull request beside its state: its newest commit, and who wrote there last. */
 export type PullNow = {
+	/** When it was made, as GitHub writes a time. */
+	readonly made: string | undefined;
 	/** Its address as GitHub has it: another than asked for once its repository was renamed. */
 	readonly address: string | undefined;
 	readonly is: PullState;
@@ -37,7 +47,7 @@ export type PullNow = {
 	readonly words: readonly { readonly at: string; readonly by: string }[];
 };
 
-const isOpen = ({ is }: PullNow) => is.state === "open" || is.state === "draft";
+export const isOpen = ({ is }: PullNow) => is.state === "open" || is.state === "draft";
 
 /** Those of `now`'s words the thread wasn't told of; none once they woke it often enough (`heard`). */
 export function newWords(before: Watched, now: PullNow, heard: number): PullNow["words"] {

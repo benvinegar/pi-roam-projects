@@ -1,6 +1,6 @@
 {
 	"name": "@benvinegar/pi-roam-projects",
-	"version": "0.9.1",
+	"version": "0.10.0",
 	"description": "Projects with an orchestrator: one long-running session splits the work into threads (subagents), listed in a panel beside it with what they published. The coding app's sidebar lists the projects and which of them need you.",
 	"keywords": [
 		"pi-roam-plugin"
@@ -45,6 +45,7 @@
 		"format": "biome check --write .",
 		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
 		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"test/*.test.ts\"",
+		"translations": "node test/translations.ts",
 		"shots": "demo/shoot.sh"
 	}
 }

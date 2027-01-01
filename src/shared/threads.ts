@@ -1,10 +1,10 @@
 // The threads list as data: a project's threads by what they need from the person.
 
 import { type EpochMs, matchesWords } from "@earendil-works/pi-roam/v1";
-import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import type { ConversationKey, ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import type { SubagentRow } from "@earendil-works/pi-roam/v1/sessions";
 import type { Notes, Outputs, Plan, Plans, ProjectFile, PullState, Pulls } from "../../contract.ts";
-import { type Clock, isUnheard, NO_CLOCK, quietMinutes } from "./quiet.ts";
+import { activeAt, type Clock, isUnheard, NO_CLOCK, quietMinutes } from "./quiet.ts";
 
 export type Group = "needs" | "ready" | "failed" | "working" | "waiting" | "idle" | "resolved";
 
@@ -25,10 +25,14 @@ export type Thread = {
 	/** Durable's code of a failed run. */
 	readonly reason: string | undefined;
 	readonly at: EpochMs;
+	/** When it last did something: `at`, or later where it wrote its line or steps from inside a long step. */
+	readonly active: EpochMs;
 	/** For how many minutes it has been quiet at work; `unheard`: it never said anything, long after it began. */
 	readonly quiet: number | "unheard" | undefined;
 	/** The machine it works on; none: nowhere. */
 	readonly machine: string | undefined;
+	/** The model it runs on; none: not reported yet (or no choice: its orchestrator's). */
+	readonly model: ModelChoice | null;
 	/** What it made, the newest first. */
 	readonly files: readonly ProjectFile[];
 	readonly pulls: readonly ThreadPull[];
@@ -99,7 +103,10 @@ function threadOf(
 		plan: plans?.[row.conversation],
 		reason: row.run.kind === "failed" ? row.run.reason : undefined,
 		at: row.lastActivityAt,
+		// Nothing heard of it by Pi: it is starting, or lost.
+		active: row.lastActivityAt === 0 ? row.lastActivityAt : activeAt(row, { notes }),
 		machine: row.location?.machine,
+		model: row.model ?? null,
 	};
 }
 

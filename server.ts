@@ -18,6 +18,7 @@ import { Gives, serveMarks, serveSelections, thingServer } from "@earendil-works
 import {
 	FILES_KEPT,
 	GOAL_MAX,
+	LISTED_MODELS_MAX,
 	Listed,
 	MEMORY_MAX,
 	Notes,
@@ -35,19 +36,21 @@ import {
 	type PullState,
 	Pulls,
 	SessionItems,
+	ThreadModels,
 	VIEWS_KEPT,
 	View,
 	Watch,
 } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
+import { sameModel } from "./src/agents/models.ts";
 import { outputsOnce, pullAddresses, watchedOnce } from "./src/pull-requests/address.ts";
-import { followed, MISSED_MAX, newsOf, newWords, type PullNow, told } from "./src/pull-requests/news.ts";
+import { followed, isOlder, MISSED_MAX, newsOf, newWords, type PullNow, told } from "./src/pull-requests/news.ts";
 import { nextAsked, readPulls, wordOfWriter } from "./src/pull-requests/pulls.ts";
 import { serveWatch } from "./src/pull-requests/watch.ts";
 import { sameFile, samePin } from "./src/shared/items.ts";
 import { projectIn } from "./src/shared/one-project.ts";
-import { oneLine } from "./src/shared/plain-text.ts";
+import { oneLine, withoutHidden } from "./src/shared/plain-text.ts";
 import { planned } from "./src/shared/plan.ts";
 
 /** How many threads' notes a project keeps, the newest: a long project's old ones go. */
@@ -82,11 +85,20 @@ const Memory = projectsPlugin.thingValue(ProjectKind, "memory", {
 
 const Reacts = projectsPlugin.thingValue(ProjectKind, "reacts", { version: 1, schema: bool(), empty: true });
 
+const StoredThreadModels = projectsPlugin.thingValue(ProjectKind, "thread-models", {
+	version: 1,
+	schema: ThreadModels,
+	empty: { choose: "same", only: [] } as ThreadModels,
+});
+
 const Places = projectsPlugin.thingValue(ProjectKind, "places", { version: 1, schema: arr(Place), empty: [] });
 
 const Views = projectsPlugin.thingValue(ProjectKind, "views", { version: 1, schema: arr(View), empty: [] });
 
 const StoredWatch = projectsPlugin.thingValue(ProjectKind, "watch", { version: 1, schema: Watch, empty: {} });
+
+/** When the command began that opened a followed pull request, by the address; none for those followed before 0.10.0. */
+const Since = projectsPlugin.thingValue(ProjectKind, "opened-since", { version: 1, schema: map(int()), empty: {} });
 
 /** How often reviews and comments woke a thread, by the pull request's address. */
 const Heard = projectsPlugin.thingValue(ProjectKind, "heard-words", { version: 1, schema: map(int()), empty: {} });
@@ -120,8 +132,10 @@ export default defineFacet((host) => {
 			StoredPulls,
 			Memory,
 			Reacts,
+			StoredThreadModels,
 			StoredWatch,
 			Heard,
+			Since,
 			Places,
 			Views,
 		],
@@ -143,10 +157,12 @@ export default defineFacet((host) => {
 			const pulls = StoredPulls.at(self, thing);
 			const memory = Memory.at(self, thing);
 			const reacts = Reacts.at(self, thing);
+			const threadModels = StoredThreadModels.at(self, thing);
 			const places = Places.at(self, thing);
 			const views = Views.at(self, thing);
 			const watch = StoredWatch.at(self, thing);
 			const heard = Heard.at(self, thing);
+			const began = Since.at(self, thing);
 			/** When a pull request was last asked for. */
 			const askedAt = (url: string) => pulls.value.value[url]?.at ?? 0;
 			/** Whether this look is one too many that found nothing of a followed pull request. */
@@ -174,6 +190,7 @@ export default defineFacet((host) => {
 				pulls: () => pulls.value,
 				memory: () => memory.value,
 				reacts: () => reacts.value,
+				threadModels: () => threadModels.value,
 				places: () => places.value,
 				views: () =>
 					self.derive([views.value, given], ([all, seen]) =>
@@ -197,7 +214,8 @@ export default defineFacet((host) => {
 				},
 				setNote: async ({ conversation, line, status }, ctx) => {
 					const at = Date.now() as EpochMs;
-					await notes.update((before) => newest({ ...before, [conversation]: { line: oneLine(line), at } }), ctx);
+					const said = saying(line);
+					await notes.update((before) => newest({ ...before, [conversation]: { line: said, at } }), ctx);
 					await change(
 						conversation,
 						({ files, pulls }) => ({ files, pulls, ...(status === undefined ? {} : { status }) }),
@@ -209,9 +227,15 @@ export default defineFacet((host) => {
 					await plans.update((all) => {
 						// The newest thread last, so the oldest go first.
 						const { [conversation]: before, ...others } = all;
-						const next = planned(before, steps?.map(oneLine), done);
+						const next = planned(before, steps?.map(saying), done);
 						if (next === undefined) throw invalid("args", "projects: give `steps` before `done`");
 						return Object.fromEntries([...Object.entries(others), [conversation, next]].slice(-NOTES_KEPT));
+					}, ctx);
+					// A step ticked off is news of the thread, as a new line is; its time stands with the line.
+					const at = Date.now() as EpochMs;
+					await notes.update((all) => {
+						const note = all[conversation];
+						return note === undefined ? all : { ...all, [conversation]: { ...note, at } };
 					}, ctx);
 					return null;
 				},
@@ -234,19 +258,27 @@ export default defineFacet((host) => {
 						);
 					return null;
 				},
-				addPulls: async ({ conversation, pulls: added, opened }, ctx) => {
+				addPulls: async ({ conversation, pulls: added, opened, since }, ctx) => {
 					await change(
 						conversation,
 						(before) => ({ ...before, pulls: pullAddresses([...before.pulls, ...added]).slice(-PULLS_KEPT) }),
 						ctx,
 					);
-					if (opened === true) await watch.update((before) => followed(before, added, conversation), ctx);
+					if (opened !== true) return null;
+					const known = watchedOnce(watch.value.value);
+					const fresh = pullAddresses(added).filter((url) => known[url] === undefined);
+					if (since !== undefined && fresh.length > 0)
+						await began.update((before) => {
+							const watched = Object.entries(before).filter(([url]) => known[url] !== undefined);
+							return Object.fromEntries([...watched, ...fresh.map((url) => [url, since] as const)]);
+						}, ctx);
+					await watch.update((before) => followed(before, added, conversation), ctx);
 					return null;
 				},
 				remember: async ({ line }, ctx) => {
 					await memory.update((before) => {
 						const kept = before.trimEnd();
-						const after = `${kept}${kept === "" ? "" : "\n"}- ${oneLine(line)}`;
+						const after = `${kept}${kept === "" ? "" : "\n"}- ${saying(line)}`;
 						if (after.length > MEMORY_MAX) throw invalid("args", MEMORY_FULL);
 						return after;
 					}, ctx);
@@ -254,9 +286,11 @@ export default defineFacet((host) => {
 				},
 				editMemory: async ({ old, new: text }, ctx) => {
 					await memory.update((before) => {
-						if (before.split(old).length !== 2)
+						// Agents are told the memory without what nobody sees, and from now on it is kept so.
+						const [kept, gone] = [withoutHidden(before), withoutHidden(old)];
+						if (gone === "" || kept.split(gone).length !== 2)
 							throw invalid("args", "projects: `old` must occur exactly once in the memory");
-						const after = before.replace(old, () => text);
+						const after = kept.replace(gone, () => withoutHidden(text));
 						if (after.length > MEMORY_MAX) throw invalid("args", MEMORY_FULL);
 						return after;
 					}, ctx);
@@ -287,6 +321,16 @@ export default defineFacet((host) => {
 					await reacts.update(() => on, ctx);
 					return null;
 				},
+				setThreadModels: async ({ choose, add, remove }, ctx) => {
+					await threadModels.update((before) => {
+						const left = before.only.filter((model) => remove === undefined || !sameModel(model, remove));
+						const only = add === undefined || left.some((model) => sameModel(model, add)) ? left : [...left, add];
+						if (only.length > LISTED_MODELS_MAX)
+							throw forbidden(`projects: at most ${LISTED_MODELS_MAX} models can be listed: remove one first`);
+						return { choose: choose ?? before.choose, only };
+					}, ctx);
+					return null;
+				},
 				pullNews: async (_args, ctx) => {
 					if (!reacts.value.value) return [];
 					const written = Object.keys(watch.value.value);
@@ -294,9 +338,12 @@ export default defineFacet((host) => {
 					if (written.length === 0) return [];
 					const over = all.filter((url) => isDone(pulls.value.value[url]?.is));
 					const open = all.filter((url) => !over.includes(url));
-					const now = await readPulls(nextAsked(open, askedAt));
-					for (const [url, { is, address = url }] of now)
-						if (isDone(is) || isMissed(url, is) || (address !== url && all.includes(address))) over.push(url);
+					const now = await readPulls(nextAsked(open, askedAt), { words: true });
+					for (const [url, pull] of now) {
+						const { is, address = url } = pull;
+						const again = address !== url && all.includes(address);
+						if (isDone(is) || isMissed(url, is) || again || isOlder(pull, began.value.value[url])) over.push(url);
+					}
 					if (over.length > 0 || written.some((url) => !all.includes(url))) {
 						for (const url of over) missed.delete(`${thing} ${url}`);
 						await watch.update(
@@ -410,6 +457,13 @@ export default defineFacet((host) => {
 		},
 	});
 });
+
+/** What an agent wrote, on one line; refused when there is nothing to see in it. */
+function saying(text: string): string {
+	const line = oneLine(text);
+	if (line === "") throw invalid("args", "projects: a line you gave says nothing");
+	return line;
+}
 
 /** Whether a pull request is over: it is followed no more. */
 const isDone = (is: PullState | undefined) => is?.state === "merged" || is?.state === "closed";
