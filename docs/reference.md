@@ -79,6 +79,24 @@ there yet, it is cloned first. The worktree is removed when the work is merged o
 uncommitted changes, commits that no branch, tag or remote has, or ignored files, such as `.env`, that an install or a
 build wouldn't make again. Agents without Bash make and remove none.
 
+## Models
+
+The gear's **Settings** chooses two models among those the session's model providers offer:
+
+- **Orchestrator model**: the session's main conversation's model, written through the sessions plugin as the
+  composer's own model picker does (it also becomes the session's default).
+- **Threads models**: up to eight models, stored in the project (`threadModels`) as `provider` and `model` — no
+  thinking level. The orchestrator's prompt lists them and tells it to give each thread, as `model` to `spawn` (and to
+  `update` when it moves a thread to another model), both the model and the thinking level (the effort, `off` to
+  `max`) that fit its work. A `beforeTool` hook checks the call: the model must be one of the list and the thinking
+  level a thinking level; the call is given the model and that level. A `spawn` naming another model or no thinking
+  level, or an `update` changing a thread to another model, is refused with the list and the levels to choose from.
+  With no model chosen, threads start on the orchestrator's model, as Pi gives a subagent spawned without one.
+
+The stored models (`thread-model`, version 3) keep what earlier versions held: one model choice or none (version 1),
+or a list of choices with their levels (version 2), read as the list of those models without the levels. The thinking
+level picked in the Settings' model picker when adding a model is ignored.
+
 ## Pull requests
 
 ![A thread hears that checks failed on its pull request, and answers that it fixed the cause and pushed.](images/checks.png)

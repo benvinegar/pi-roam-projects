@@ -15,6 +15,7 @@ import {
 	map,
 	marked,
 	method,
+	nul,
 	obj,
 	oneOf,
 	opt,
@@ -27,7 +28,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { FilePath } from "@earendil-works/pi-roam/v1/files";
-import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { ConversationKey, MODEL_CHOICE_FIELDS, ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
@@ -39,6 +40,34 @@ export const NOTE_MAX = 160;
 
 /** The longest goal. It is in every request of the orchestrator and its threads. */
 export const GOAL_MAX = 4_000;
+
+/**
+ * The model threads run on, chosen in the project's settings: `{ provider, model, thinking }`. `null`: no choice, so
+ * every thread starts on its orchestrator's model, as Pi gives a subagent spawned without one.
+ */
+export const ThreadModel = union([ModelChoice, nul()]);
+export type ThreadModel = Static<typeof ThreadModel>;
+
+/** How many models a project offers its orchestrator to choose threads' models from. */
+export const THREAD_MODELS_MAX = 8;
+
+/**
+ * The models threads may run on, chosen in the project's settings: the orchestrator gives each thread the one that fits
+ * its work. Empty: threads start on the orchestrator's model, as Pi gives a subagent spawned without one.
+ */
+export const ThreadModels = arr(ModelChoice, { max: THREAD_MODELS_MAX });
+export type ThreadModels = Static<typeof ThreadModels>;
+
+/**
+ * A model offered for threads: its provider and model id, without a thinking level. The orchestrator chooses the effort
+ * (the thinking level) for each thread along with the model, so a person only picks the models allowed.
+ */
+export const PoolModel = obj({ provider: MODEL_CHOICE_FIELDS.provider, model: MODEL_CHOICE_FIELDS.model });
+export type PoolModel = Static<typeof PoolModel>;
+
+/** The models a person offers the orchestrator to choose threads' models from (see `PoolModel`). */
+export const ThreadPools = arr(PoolModel, { max: THREAD_MODELS_MAX });
+export type ThreadPools = Static<typeof ThreadPools>;
 
 /** Each thread's note by its conversation, and when the thread last wrote it or its plan. */
 export const Notes = map(obj({ line: str({ max: NOTE_MAX }), at: int<EpochMs>({ min: 0 }) }));
@@ -166,7 +195,7 @@ export const Pin = union([
 export type Pin = Static<typeof Pin>;
 
 /** A project: its instructions, its threads' notes, its added files and its pins. */
-export const ProjectKind = projectsPlugin.thing("project", {
+const ProjectKindV1 = projectsPlugin.thing("project", {
 	version: 1,
 	make: { atLeast: editor },
 	state: {
@@ -294,6 +323,104 @@ export const ProjectKind = projectsPlugin.thing("project", {
 		},
 	},
 });
+
+/**
+ * Version 2: the person chooses the model threads run on (`threadModel`), set with `setThreadModel`. Nothing stored
+ * before changes: `threadModel` reads `null` until set, and every other value keeps its shape.
+ */
+const ProjectKindV2 = ProjectKindV1.evolve((e) =>
+	e
+		.addState("threadModel", ThreadModel)
+		.addMethod("setThreadModel", obj({ model: ThreadModel }), nul())
+		.changeTick("read", {
+			gives: [
+				"goal",
+				"notes",
+				"plans",
+				"files",
+				"pins",
+				"outputs",
+				"pulls",
+				"refreshPulls",
+				"memory",
+				"reacts",
+				"places",
+				"views",
+				"threadModel",
+			],
+		})
+		.changeTick("edit", {
+			gives: [
+				"read",
+				"setGoal",
+				"addFiles",
+				"removeFile",
+				"setPin",
+				"setMemory",
+				"setReacts",
+				"setPlace",
+				"addView",
+				"setView",
+				"removeView",
+				"setThreadModel",
+			],
+		}),
+);
+
+/**
+ * Version 3: `threadModel` (one model, or none) becomes `threadModels` (the models the person offers the orchestrator to
+ * choose threads' models from); `setThreadModel` becomes `setThreadModels`. What was stored as one model reads as that
+ * one model in the list (`thread-model`, version 2).
+ */
+const ProjectKindV3 = ProjectKindV2.evolve((e) =>
+	e
+		.removeState("threadModel")
+		.addState("threadModels", ThreadModels)
+		.removeMethod("setThreadModel")
+		.addMethod("setThreadModels", obj({ models: ThreadModels }), nul())
+		.changeTick("read", {
+			gives: [
+				"goal",
+				"notes",
+				"plans",
+				"files",
+				"pins",
+				"outputs",
+				"pulls",
+				"refreshPulls",
+				"memory",
+				"reacts",
+				"places",
+				"views",
+				"threadModels",
+			],
+		})
+		.changeTick("edit", {
+			gives: [
+				"read",
+				"setGoal",
+				"addFiles",
+				"removeFile",
+				"setPin",
+				"setMemory",
+				"setReacts",
+				"setPlace",
+				"addView",
+				"setView",
+				"removeView",
+				"setThreadModels",
+			],
+		}),
+);
+
+/**
+ * Version 4: a model offered for threads is its provider and model id (`PoolModel`), without a thinking level: the
+ * orchestrator chooses the effort (thinking level) of each thread along with its model. `threadModels` and
+ * `setThreadModels` keep their names with the new shape.
+ */
+export const ProjectKind = ProjectKindV3.evolve((e) =>
+	e.state("threadModels", ThreadPools).args("setThreadModels", obj({ models: ThreadPools })),
+);
 
 /** A project's id. */
 export type ProjectId = IdOf<typeof ProjectKind>;

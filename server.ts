@@ -35,12 +35,14 @@ import {
 	type PullState,
 	Pulls,
 	SessionItems,
+	ThreadPools,
 	VIEWS_KEPT,
 	View,
 	Watch,
 } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
+import { poolFromStored } from "./src/agents/models.ts";
 import { outputsOnce, pullAddresses, watchedOnce } from "./src/pull-requests/address.ts";
 import { followed, isOlder, MISSED_MAX, newsOf, newWords, type PullNow, told } from "./src/pull-requests/news.ts";
 import { nextAsked, readPulls, wordOfWriter } from "./src/pull-requests/pulls.ts";
@@ -81,6 +83,17 @@ const Memory = projectsPlugin.thingValue(ProjectKind, "memory", {
 });
 
 const Reacts = projectsPlugin.thingValue(ProjectKind, "reacts", { version: 1, schema: bool(), empty: true });
+
+/**
+ * The models threads may run on, without a thinking level. Version 3: what version 1 kept as one model choice (or none)
+ * and version 2 as a list of choices reads as the list of those models, without their levels.
+ */
+const StoredThreadModels = projectsPlugin.thingValue(ProjectKind, "thread-model", {
+	version: 3,
+	schema: ThreadPools,
+	empty: [] as ThreadPools,
+	migrate: poolFromStored,
+});
 
 const Places = projectsPlugin.thingValue(ProjectKind, "places", { version: 1, schema: arr(Place), empty: [] });
 
@@ -123,6 +136,7 @@ export default defineFacet((host) => {
 			StoredPulls,
 			Memory,
 			Reacts,
+			StoredThreadModels,
 			StoredWatch,
 			Heard,
 			Since,
@@ -147,6 +161,7 @@ export default defineFacet((host) => {
 			const pulls = StoredPulls.at(self, thing);
 			const memory = Memory.at(self, thing);
 			const reacts = Reacts.at(self, thing);
+			const threadModels = StoredThreadModels.at(self, thing);
 			const places = Places.at(self, thing);
 			const views = Views.at(self, thing);
 			const watch = StoredWatch.at(self, thing);
@@ -179,6 +194,7 @@ export default defineFacet((host) => {
 				pulls: () => pulls.value,
 				memory: () => memory.value,
 				reacts: () => reacts.value,
+				threadModels: () => threadModels.value,
 				places: () => places.value,
 				views: () =>
 					self.derive([views.value, given], ([all, seen]) =>
@@ -307,6 +323,10 @@ export default defineFacet((host) => {
 				},
 				setReacts: async ({ reacts: on }, ctx) => {
 					await reacts.update(() => on, ctx);
+					return null;
+				},
+				setThreadModels: async ({ models }, ctx) => {
+					await threadModels.update(() => models, ctx);
 					return null;
 				},
 				pullNews: async (_args, ctx) => {

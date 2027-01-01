@@ -119,6 +119,12 @@ export const messages = inLanguages({
 		placeVms: "Run builds and tests in Boxery VMs",
 		reacts: "Follow up on pull requests",
 		reactsHint: "Threads act on failed checks, conflicts and reviews of the ones they open.",
+		modelsOrchestrator: "Orchestrator model",
+		modelsOrchestratorHint: "The model this session's main agent answers with.",
+		modelsThreads: "Threads models",
+		modelsThreadsHint:
+			"Models the coordinator may give threads. For each thread it picks the model and the thinking level (the effort) that fit the work; the level picked when adding a model here is ignored. None: threads start on the orchestrator's model.",
+		modelsRemove: (name: string) => `Remove ${name}`,
 		pinned: "Pinned",
 		searchFiles: "Search files",
 		addToProject: "Add to the project",

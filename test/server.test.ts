@@ -7,6 +7,7 @@ import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, type ThingId, until } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import type { ModelId, ProviderId } from "@earendil-works/pi-roam/v1/providers";
 import { ids, type KindServer, kindServer, within } from "@earendil-works/pi-roam/v1/testing";
 import { ProjectKind, VIEWS_KEPT } from "../contract.ts";
 import { projectsPlugin } from "../plugin.ts";
@@ -99,6 +100,28 @@ it("names an artifact by its own name, and only to those who may see it", async 
 		assert.notEqual(names[0], "As it was called");
 		assert.ok(names[0], "its own name now");
 		assert.deepEqual(names, [names[0], "", names[0], ""]);
+	});
+});
+
+it("lets an Editor choose the models threads run on, and a Viewer only read them", async () => {
+	const ann = await k.person("Ann");
+	const vic = await k.person("Vic");
+	const project = await k.thingIn(k.pi);
+	await k.role(k.pi, project, { kind: "person", person: ann.person }, "editor");
+	await k.role(k.pi, project, { kind: "person", person: vic.person }, "viewer");
+	const model = { provider: "anthropic" as ProviderId, model: "claude-sonnet-4-5" as ModelId };
+	const other = { provider: "openai" as ProviderId, model: "gpt-5" as ModelId };
+	await k.holding(ann, k.pi, project, async (ref, ctx) => {
+		await ref.setThreadModels!({ models: [model, other] }, ctx);
+		await until(
+			ref.threadModels!,
+			(chosen) => chosen.length === 2 && chosen[0]?.model === model.model,
+			within("the chosen models", ctx),
+		);
+	});
+	await k.holding(vic, k.pi, project, async (ref, ctx) => {
+		await until(ref.threadModels!, (chosen) => chosen[0]?.provider === "anthropic", within("the models", ctx));
+		assert.equal(ref.setThreadModels, undefined);
 	});
 });
 

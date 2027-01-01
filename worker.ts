@@ -48,6 +48,7 @@ import {
 	NOTE_MAX,
 	type Pin,
 	type Place,
+	type PoolModel,
 	type ProjectFile,
 	type ProjectId,
 	ProjectKind,
@@ -57,6 +58,7 @@ import {
 } from "./contract.ts";
 import { projectsPlugin } from "./plugin.ts";
 import { machineNames } from "./src/agents/machine-names.ts";
+import { chooseModelText, fromPool } from "./src/agents/models.ts";
 import {
 	fileWords,
 	followsMain,
@@ -226,6 +228,23 @@ export default defineFacet((host) => {
 		});
 		// The project held last: the hook below is made once, as `neverWait`.
 		let held: ProjectId | undefined;
+		/**
+		 * Threads run on the models the person chose for them, at the effort (thinking level) the orchestrator chooses: the
+		 * orchestrator picks a model of the pool for each `spawn` (and to change a thread's model with `update`), and a
+		 * call naming another model, or a thinking level that isn't one, is refused.
+		 */
+		const threadsChosenModel = hook(ToolTask, {
+			beforeTool: async (call, api) => {
+				if (orchestrates(api.conversationId) !== true) return undefined;
+				const pool = threadModelsNow();
+				if (pool.length === 0) return undefined;
+				const spawning = call.name === NAMES.spawn;
+				if (!spawning && !(call.name === UPDATE && "model" in call.arguments)) return undefined;
+				const model = fromPool(call.arguments.model, pool);
+				if (model === undefined) return { block: chooseModelText(pool) };
+				return { arguments: { ...call.arguments, model } };
+			},
+		});
 		/** The project stays with its session, whatever its agents may do with other things there. */
 		const keepsProject = hook(ToolTask, {
 			beforeTool: async (call) =>
@@ -262,6 +281,8 @@ export default defineFacet((host) => {
 			},
 		});
 		let placesNow: () => readonly Place[] = () => [];
+		/** The models the person chose for threads; empty: each thread starts on its orchestrator's. */
+		let threadModelsNow: () => readonly PoolModel[] = () => [];
 		let sessionNow: () => WorkspaceId | undefined = () => undefined;
 		let machinesNow: (context: Context) => Promise<readonly Static<typeof MachineRow>[]> = async () => [];
 		thingHarness(self, ProjectKind, (things, { agent, here }) => {
@@ -272,6 +293,7 @@ export default defineFacet((host) => {
 			if (project === undefined) return { tasks: reports.tasks };
 			const read = withTicks(project.ref, "read");
 			placesNow = () => read?.places.value ?? [];
+			threadModelsNow = () => read?.threadModels.value ?? [];
 			sessionNow = () => here.info.value.workspace;
 			machinesNow = (context) =>
 				chord(async (ctx) => {
@@ -285,7 +307,7 @@ export default defineFacet((host) => {
 			return {
 				description:
 					"This session's project: the line each thread shows in the person's list, the project's files and shared memory, and worktrees for threads.",
-				hooks: [neverWait, onlyPlaces, keepsProject, pullsOpened, ...reports.hooks],
+				hooks: [neverWait, onlyPlaces, keepsProject, pullsOpened, threadsChosenModel, ...reports.hooks],
 				tasks: reports.tasks,
 				effect: async (h, context) => {
 					machines.follow(here.info.value.workspace, context);
@@ -331,6 +353,7 @@ export default defineFacet((host) => {
 									})),
 									own: own === null ? undefined : locationWords(own),
 									vm: placesNow().some(({ machine, vms }) => vms && machine === own?.machine),
+									threadModels: threadModelsNow(),
 									pins: read.pins.value.map((pin) => pinItem(pin, names)),
 									files: unpinned(read.files.value, read.pins.value).map((file) => ({
 										id: fileKey(file),

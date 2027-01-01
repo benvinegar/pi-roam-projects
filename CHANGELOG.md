@@ -3,6 +3,18 @@
 A project is a session whose agent, the orchestrator, gives work to threads: agents of their own that you can read and
 write to.
 
+## [Unreleased]
+
+### Added
+
+- A thread in the Project panel shows the name of the model it runs on on its own line under its name (aligned with
+  it); point at it for its provider, model id and thinking level.
+- The project's Settings choose the model its orchestrator answers with, and the models its threads may run on (up to
+  eight, by provider and model; the effort is not fixed there). The orchestrator is told the models and, for each
+  thread, chooses both the model and the thinking level (the effort) that fit its work, passed as `model` to `spawn`; a
+  `spawn` naming another model or no thinking level (or an `update` changing a thread to another model) is refused with
+  the list and the levels to choose from. No model chosen: threads start on the orchestrator's model, as before.
+
 ## [0.9.2]
 
 ### Added
