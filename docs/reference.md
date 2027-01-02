@@ -48,10 +48,18 @@ need:
 
 Artifacts take two rows at most: four in a narrow panel and on a phone, six or eight in a
 wider one. Pinned ones come first,
-in the first row only, so that the newest always show too. With more than fit, **View all** says how many there are and opens
-them as a list, the newest first. Its search looks at names and kinds: "board" finds every board. A press opens an artifact.
+in the first row only, so that the newest always show too; the others follow, the last made or changed first. With more than
+fit, **View all** says how many there are and opens them as a list in the same order. Its search looks at names and kinds: "board" finds every board. A press opens an artifact.
 Right-click one, or press its **⋯**, to pin it, to unpin it or to copy its link. Until you go back with the arrow, the search
 and your place in the list stay, also while you look at an artifact.
+
+**New** says that you haven't opened an artifact yet, **Updated** that an agent of this project changed it since you did.
+Opening it takes the mark off, on this device. The time is when it was made or last changed by an agent. What was made more
+than a day before a device first showed the project counts as seen there, until it changes. An artifact open in a custom view
+changes without a mark; one open in a tab of Pi's own gets it, until you press its card or row again.
+
+A changed artifact takes its new place once your pointer and keyboard have left the list for a second. On a touch screen it
+does when the list shows again, as a finger gives no sign before it presses.
 
 A document's small picture is its beginning, a board's its whole drawing, both as they are now. Anything else, and one that
 is still empty, shows its icon. Keys and commands, such as undo on a board, reach an artifact only once it is open.
@@ -274,7 +282,10 @@ They exist only in a project's session, in the namespace `benv__projects__projec
 ## Known limits
 
 - Threads share their session's worker and budget.
-- An artifact shows when it was created: Pi doesn't say when one was last edited.
+- Pi doesn't say when an artifact was last edited. Projects notes what this project's agents do with Pi's own tools: writing
+  and editing documents and widgets, and drawing on, changing and erasing from boards. It knows nothing of what people
+  change, what agents of other sessions change, or what changed before it began to note this. What people enter in a widget is no
+  change of it.
 - A thread's card shows only what the thread said: its steps once it gave some, else its line.
 - The threads' lines take the place of Pi's own cards of the subagent tools and of scripts, in projects only. Pi has no
   way to be told that this is meant, so it logs three "contributed twice" lines in the browser's console per page.

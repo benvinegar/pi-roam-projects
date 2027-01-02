@@ -1,4 +1,4 @@
-// All of the project's artifacts as a list, the newest first: a screen of the panel, in the place of its tabs, which a
+// All of the project's artifacts as a list, the last made or changed first: a screen of the panel, in the place of its tabs, which a
 // search narrows by name and kind. Where the reader was in it stays until they go back: opening an artifact leaves it.
 
 import { Button, IconButton, Text } from "@earendil-works/elanor-react";
@@ -24,18 +24,21 @@ import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef } from "react";
 import { projectsWeb } from "../../contract.web.ts";
 import { messages } from "../../messages.ts";
+import type { Mark } from "../shared/artifacts.ts";
 import { useProject } from "../shared/project-hold.ts";
 import styles from "../shared/projects.module.css";
 import { ArtifactPreview } from "./artifact-preview.tsx";
-import { PinMark } from "./artifacts.tsx";
+import { ArtifactMark, PinMark } from "./artifacts.tsx";
+import { useCalmOrder } from "./calm-order.ts";
+import { type Artifact, useArtifactMarks, useDatedArtifacts } from "./dated-artifacts.ts";
 import { type RowAct, WithRowMenu } from "./row-menu.tsx";
-import { useSeenItems } from "./seen.ts";
-import { useArtifacts } from "./use-artifacts.ts";
 
 const READ = ["pins"] as const;
 
 /** How many rows are drawn at first, and again each time the end of them comes near: hundreds at once take seconds. */
 const STEP = 50;
+
+const NONE: readonly never[] = [];
 
 const START = { query: "", top: 0, count: STEP };
 /** What was searched for, how far the list was scrolled and how many rows it had, while the page is loaded. */
@@ -53,18 +56,19 @@ export function AllArtifacts({
 }) {
 	const { t } = useMessages(messages);
 	const names = useNames();
-	const items = useArtifacts(session);
+	const items = useDatedArtifacts(session);
 	const project = useProject(session, READ);
 	const held = project.kind === "ready" ? project.held : undefined;
 	const edit = held?.can.edit;
 	const action = useAction(held);
 	const side = useSessionSide();
 	const hrefOf = useArtifactHref(session);
-	const [, see] = useSeenItems(session);
 	const [{ query, top, count }, setPlace] = usePageSlot(Place, session);
 	const list = useRef<HTMLDivElement>(null);
 	const ready = items.kind === "ready";
 	const whole = ready && items.whole;
+	const [markOf, see] = useArtifactMarks(session, ready ? items.changed : undefined);
+	const [all, order] = useCalmOrder(ready ? items.rows : NONE, whole);
 	// Kept only as the screen goes: what a scroll changed on the way would draw the whole list again.
 	const scrolled = useRef(top);
 	const leave = useEffectEvent(() => setPlace((place) => ({ ...place, top: scrolled.current })));
@@ -93,7 +97,6 @@ export function AllArtifacts({
 		},
 		[edit, overlap],
 	);
-	const all = ready ? items.rows : [];
 	const searching = query.trim() !== "";
 	const rows = searching ? all.filter(({ name, kind }) => matchesWords(`${name} ${names.kind(kind)}`, query)) : all;
 	const drawn = rows.slice(0, count);
@@ -158,11 +161,13 @@ export function AllArtifacts({
 				{whole && rows.length === 0 ? (
 					<Text className={styles.empty}>{t(searching ? "noArtifactMatch" : "noArtifacts")}</Text>
 				) : null}
-				<ul className={styles.items}>
+				<ul className={styles.items} ref={order}>
 					{drawn.map((row) => (
 						<Row
+							at={ready ? items.at(row) : row.touchedAt}
 							hrefOf={hrefOf}
 							key={row.row}
+							mark={markOf(row)}
 							onOpen={side === undefined ? undefined : open}
 							onPin={edit === undefined ? undefined : setPin}
 							overlap={overlap}
@@ -186,12 +191,12 @@ export function AllArtifacts({
 	);
 }
 
-type Artifact = Extract<ReturnType<typeof useArtifacts>, { readonly kind: "ready" }>["rows"][number];
-
 /** One artifact's row, drawn again only when something of it changed: the list grows a page at a time. */
 const Row = memo(function Row({
 	session,
 	row,
+	at,
+	mark,
 	pinned,
 	onOpen,
 	onPin,
@@ -200,6 +205,9 @@ const Row = memo(function Row({
 }: {
 	readonly session: SessionId;
 	readonly row: Artifact;
+	/** When it was made or last changed. */
+	readonly at: EpochMs;
+	readonly mark: Mark | undefined;
 	readonly pinned: boolean;
 	/** Left out where the session shows without an area. */
 	readonly onOpen: ((thing: ThingId, at: EpochMs) => void) | undefined;
@@ -213,7 +221,7 @@ const Row = memo(function Row({
 	const iconOf = useKindIcon();
 	// Every row of this list has a thing's page, so it is a thing.
 	const thing = row.row as ThingId;
-	const { name, kind, touchedAt } = row;
+	const { name, kind } = row;
 	const acts: RowAct[] = [];
 	if (onPin !== undefined)
 		acts.push({
@@ -243,7 +251,7 @@ const Row = memo(function Row({
 					className={styles.artifactOpen}
 					data-projects-artifact-row={thing}
 					disabled={onOpen === undefined}
-					onClick={() => onOpen?.(thing, touchedAt)}
+					onClick={() => onOpen?.(thing, at)}
 					title={name}
 					type="button"
 				>
@@ -252,7 +260,8 @@ const Row = memo(function Row({
 					<span className={styles.itemAbout}>{names.kind(kind)}</span>
 					<span className={styles.artifactEnd}>
 						{pinned ? <PinMark /> : null}
-						<TimeAgo at={touchedAt} className={styles.threadTime} />
+						<ArtifactMark mark={mark} />
+						<TimeAgo at={at} className={styles.threadTime} />
 					</span>
 				</button>
 			</WithRowMenu>

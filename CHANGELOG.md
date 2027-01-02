@@ -3,6 +3,20 @@
 A project is a session whose agent, the orchestrator, gives work to threads: agents of their own that you can read and
 write to.
 
+## [Unreleased]
+
+### Added
+
+- **Artifacts say when an agent changed them.** One that changed since you opened it says **Updated** and comes to the
+  front, after the pinned ones, and its time counts from that change. **View all** shows **New** and **Updated** too.
+  Cards and rows never move while your pointer is on the list. Changes made before this version aren't known, nor are
+  those people make.
+
+### Changed
+
+- **New** is for what came in the last day before you first open a project on a device, and since. A project full of old
+  artifacts no longer greets you with all of them as new.
+
 ## [0.11.0]
 
 Undo in the Project panel could remove your strokes from a board you didn't have open: that is fixed, so update if you draw

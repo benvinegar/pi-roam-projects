@@ -1,20 +1,22 @@
 // What the project published (documents, widgets, boards: the things living in the session that people open), as cards
-// above its threads: the pinned and the newest, in two rows at most, and the way to all of them.
+// above its threads: the pinned and the last made or changed, in two rows at most, and the way to all of them.
 
 import { Button } from "@earendil-works/elanor-react";
 import type { SessionId, ThingId } from "@earendil-works/pi-roam/v1";
 import { KeepIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
-import { useCallback, useLayoutEffect, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import type { Pin } from "../../contract.ts";
 import { messages } from "../../messages.ts";
-import { firstArtifacts } from "../shared/artifacts.ts";
+import { firstArtifacts, type Mark } from "../shared/artifacts.ts";
 import styles from "../shared/projects.module.css";
 import { ArtifactPreview } from "./artifact-preview.tsx";
+import { useCalmOrder } from "./calm-order.ts";
+import { useArtifactMarks, useDatedArtifacts } from "./dated-artifacts.ts";
 import { Heading } from "./heading.tsx";
-import { useSeenItems } from "./seen.ts";
-import { useArtifacts } from "./use-artifacts.ts";
+
+const NONE: readonly never[] = [];
 
 export function Artifacts({
 	session,
@@ -34,18 +36,27 @@ export function Artifacts({
 	readonly takesFocus: () => boolean;
 }) {
 	const { t } = useMessages(messages);
-	const items = useArtifacts(session);
+	const items = useDatedArtifacts(session);
 	const side = useSessionSide();
-	const [seen, see] = useSeenItems(session);
-	const [columns, grid] = useColumns();
+	const ready = items.kind === "ready";
+	const [markOf, see] = useArtifactMarks(session, ready ? items.changed : undefined);
+	const [columns, measured] = useColumns();
+	const [rows, held] = useCalmOrder(ready ? items.rows : NONE, ready && items.whole);
+	const grid = useMemo(
+		() => (element: HTMLElement | null) => {
+			measured(element);
+			held(element);
+		},
+		[measured, held],
+	);
 	const all = useCallback(
 		(button: HTMLButtonElement | null) => {
 			if (button !== null && takesFocus()) button.focus({ preventScroll: true });
 		},
 		[takesFocus],
 	);
-	if (items.kind !== "ready" || side === undefined) return null;
-	const { rows, whole } = items;
+	if (!ready || side === undefined) return null;
+	const { whole, at } = items;
 	if (rows.length === 0) return null;
 	const shown = firstArtifacts(rows, pins, columns);
 	return (
@@ -78,20 +89,18 @@ export function Artifacts({
 								data-projects-artifact=""
 								key={thing}
 								onClick={() => {
-									see(thing, row.touchedAt);
+									see(thing, at(row));
 									side.open(thing);
 								}}
 								title={row.name}
 								type="button"
 							>
 								<ArtifactPreview kind={row.kind} session={session} thing={thing} />
-								{row.touchedAt > (seen[thing] ?? 0) ? (
-									<span className={styles.artifactNew}>{t("new")}</span>
-								) : null}
+								<ArtifactMark mark={markOf(row)} />
 								<span className={styles.artifactFoot}>
 									{pins.some((pin) => pin.kind === "thing" && pin.thing === thing) ? <PinMark /> : null}
 									<span className={styles.artifactName}>{row.name}</span>
-									<TimeAgo at={row.touchedAt} className={styles.threadTime} />
+									<TimeAgo at={at(row)} className={styles.threadTime} />
 								</span>
 							</button>
 						);
@@ -99,6 +108,16 @@ export function Artifacts({
 				</div>
 			)}
 		</section>
+	);
+}
+
+/** Says that an artifact is new to the reader, or changed since they opened it. */
+export function ArtifactMark({ mark }: { readonly mark: Mark | undefined }) {
+	const { t } = useMessages(messages);
+	return mark === undefined ? null : (
+		<span className={styles.artifactMark} data-projects-artifact-mark={mark}>
+			{t(mark)}
+		</span>
 	);
 }
 
