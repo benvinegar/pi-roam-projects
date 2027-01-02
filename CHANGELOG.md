@@ -3,7 +3,11 @@
 A project is a session whose agent, the orchestrator, gives work to threads: agents of their own that you can read and
 write to.
 
-## [Unreleased]
+## [0.11.0]
+
+Undo in the Project panel could remove your strokes from a board you didn't have open: that is fixed, so update if you draw
+on boards. **View all** lists every artifact of a project, with a search. And other plugins can show your projects on their
+own pages.
 
 ### Added
 
