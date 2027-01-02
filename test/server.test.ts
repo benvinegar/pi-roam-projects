@@ -211,6 +211,11 @@ it("keeps where the orchestrator says a thread stands until it gets new work, sa
 		await ref.newsTold!({ news: { url, conversation, kind: "failed", mark: "abc", by: "", wake: 1 } }, ctx);
 		await stands(undefined, false, "its pull request has news");
 		assert.deepEqual((await until(ref.outputs!, () => true, ctx))[conversation]?.pulls, [url]);
+		await ref.setStanding!({ conversation, status: "idle" }, ctx);
+		await ref.addPulls!({ conversation, pulls: [url] }, ctx);
+		await stands(undefined, true, "a pull request it had already");
+		await ref.addPulls!({ conversation, pulls: ["https://github.com/acme/films/pull/8"] }, ctx);
+		await stands(undefined, false, "a new pull request");
 	});
 });
 
