@@ -9,6 +9,8 @@ export const BRANCH_PATTERN = "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-
 
 /** Long enough for a first clone. */
 const TIMEOUT_SECONDS = 600;
+/** How old a clone's own folder is once nothing can be at work in it any more. */
+const STALE_MINUTES = (6 * TIMEOUT_SECONDS) / 60;
 const OUTPUT_MAX = 8_000;
 
 /** A repository's address, for one that isn't on the machine yet: GitHub's, by https or ssh. */
@@ -17,34 +19,76 @@ export const REPO_PATTERN = "^(https://github\\.com/|git@github\\.com:)[A-Za-z0-
 /** The file in a worktree's own git folder that says it was made here. */
 const MARK = "pi-projects";
 
+/** How both scripts begin: with an older git, `--path-format` below is no option but printed as part of the answer. */
+const START = `set -e
+no() { echo "$1" >&2; exit 1; }
+version=$(git version)
+version=\${version#git version }
+minor=\${version#*.}
+[ "\${version%%.*}" -gt 2 ] || { [ "\${version%%.*}" -eq 2 ] && [ "\${minor%%[!0-9]*}" -ge 31 ]; } ||
+	no "worktrees need git 2.31 or newer, and this machine has $version"`;
+
 /** `$1` a folder in the repository, or its address (cloned once per machine), `$2` the branch. Prints the worktree's folder, what it starts from, and whether that is fresh. */
-const MAKE = `set -e
+const MAKE = `${START}
 # The GitHub repository folder $1 was cloned from, as owner/name in small letters; nothing for any other.
 origin() {
 	git config --file "$1/.git/config" --get remote.origin.url | tr A-Z a-z |
 		sed -nE 's#^(https://([^/@]*@)?github\\.com/|(ssh://)?git@github\\.com[:/])([^/]+/[^/]+)/?$#\\4#p' | sed 's/\\.git$//'
 }
+# The finished clone of $want: the one whose origin it is, whatever its folder is called. An address may come in other
+# capitals, and another repository may have the folder of this name, as a-b/c and a/b-c make the same. One without a
+# commit was cut short: it stays as it is, and nobody's.
+finished() {
+	for one in "$clones"/*; do
+		if [ "$(origin "$one")" = "$want" ] && git -C "$one" rev-parse --quiet --verify HEAD >/dev/null; then
+			printf '%s\\n' "$one"
+			return
+		fi
+	done
+}
+# Has ssh fail where it would ask something nobody can answer. What the person set for git in the repository $1 stays: its
+# order is git's own, and a program that isn't ssh may not know the option.
+batch() {
+	ssh=\${GIT_SSH_COMMAND:-$(git -C "$1" config --get core.sshCommand || true)}
+	[ -n "$ssh$GIT_SSH" ] || ssh=ssh
+	program=\${ssh%% *}
+	if [ "\${program##*/}" = ssh ]; then export GIT_SSH_COMMAND="$ssh -oBatchMode=yes"; fi
+}
 repo=$1
 case "$1" in https://github.com/*|git@github.com:*)
 	slug=\${1#*github.com?}; slug=\${slug%.git}
 	clones="$HOME/.pi-projects/.clones"
-	# Its clone is the one whose origin it is, whatever its folder is called: an address may come in other capitals, and
-	# another repository may have the folder of this name, as a-b/c and a/b-c make the same.
-	want=$(printf %s "$slug" | tr A-Z a-z) repo=
-	for one in "$clones"/*; do
-		if [ "$(origin "$one")" = "$want" ]; then repo=$one; break; fi
-	done
+	want=$(printf %s "$slug" | tr A-Z a-z)
+	repo=$(finished)
+	if [ -z "$repo" ]; then
+		mkdir -p "$clones"
+		# What runs killed half way left: none takes this long.
+		find "$clones" -maxdepth 1 -name '.new-*' -mmin +${STALE_MINUTES} -exec rm -rf {} +
+		# Cloned aside and moved in whole, so nobody takes one that is cut short or still under way.
+		new=$(mktemp -d "$clones/.new-XXXXXX")
+		trap 'rm -rf "$new"' EXIT
+		# Settings may hold for some folders or addresses only: a repository there with this address has them.
+		git init --quiet "$new/asked"
+		git -C "$new/asked" remote add origin "$1"
+		(
+			batch "$new/asked"
+			git clone --quiet -- "$1" "$new/clone" >&2 || gh repo clone "$slug" "$new/clone" -- --quiet >&2
+		)
+		git -C "$new/clone" rev-parse HEAD >/dev/null
+		# Another thread may have been first.
+		repo=$(finished)
+	fi
 	if [ -z "$repo" ]; then
 		taken="$clones/$(printf %s "$slug" | tr / -)" n=2
 		repo=$taken
 		while [ -e "$repo" ]; do repo="$taken-$n"; n=$((n + 1)); done
-		mkdir -p "$clones"
-		git clone --quiet -- "$1" "$repo" >&2 || gh repo clone "$slug" "$repo" -- --quiet >&2
+		mv "$new/clone" "$repo"
 	fi ;;
 esac
 cd "$repo"
 common=$(git rev-parse --path-format=absolute --git-common-dir)
 fresh=no
+batch .
 if git fetch --quiet origin 2>/dev/null; then fresh=yes; fi
 base=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD || git rev-parse --abbrev-ref HEAD)
 folder="$HOME/.pi-projects/$(basename "$(dirname "$common")")/$(printf %s "$2" | tr / -)"
@@ -68,8 +112,7 @@ const MADE_AGAIN = [
  * with every link followed. git refuses one with uncommitted work, and keeps its branch. What it would delete without a
  * word is named here: files it ignores, changes it was told to overlook, and commits only this worktree knows of.
  */
-const REMOVE = `set -e
-no() { echo "$1" >&2; exit 1; }
+const REMOVE = `${START}
 # The first of the files in $1, a line each, and how many more there are.
 some() {
 	more=$(($(printf '%s\\n' "$1" | wc -l) - 10))
@@ -147,8 +190,8 @@ async function run(env: ExecutionEnv, script: string, args: readonly string[], c
 		["sh", "-c", script, "sh", ...args],
 		{
 			timeout: TIMEOUT_SECONDS,
-			// Never a question nobody can answer: a password, an editor.
-			env: { GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: "ssh -oBatchMode=yes" },
+			// Never a question nobody can answer; ssh's are in the script (`batch`).
+			env: { GIT_TERMINAL_PROMPT: "0" },
 			onOutput: (text, _context, { stream }) => {
 				if (stream === "stderr") stderr = (stderr + text).slice(-OUTPUT_MAX);
 				else stdout = (stdout + text).slice(-OUTPUT_MAX);

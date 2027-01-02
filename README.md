@@ -50,7 +50,7 @@ Each thread works on one thing, in its own conversation. You can open it and rep
 
 *Point at the threads in the chat to see how each is doing.*
 
-Threads that change code are told to use their own git worktree, in `~/.pi-projects`.
+Threads that change code are told to use their own git worktree, in `~/.pi-projects`. Worktrees need git 2.31 or newer.
 
 ### Pull requests
 
@@ -75,6 +75,8 @@ Threads run on the project's machine. Tick others behind the panel's gear to use
 ## Before you use it
 
 Threads run commands as you, and can reach whatever you can. Worktrees and the machine list keep work tidy. They aren't a sandbox. Several threads at once also use more tokens than one.
+
+Removing the plugin leaves `~/.pi-projects` as it is.
 
 ## Problems
 

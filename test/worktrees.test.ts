@@ -1,20 +1,23 @@
 // A thread's worktree in a real repository: its own folder and branch from the remote's default branch, and no removal
 // while work in it isn't committed.
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
+	readFileSync,
 	realpathSync,
 	rmSync,
 	symlinkSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
+import { setTimeout } from "node:timers/promises";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { BRANCH_PATTERN, makeWorktree, REPO_PATTERN, removeWorktree } from "../src/agents/worktrees.ts";
 
@@ -23,18 +26,61 @@ let repo: string;
 const git = (cwd: string, ...args: string[]) =>
 	execFileSync("git", ["-c", "user.name=T", "-c", "user.email=t@t", ...args], { cwd, encoding: "utf8" }).trim();
 
-/** An environment that runs commands here, with a home of its own. */
+/** What the commands find in their environment beside the home, and the group of the one started last. */
+let more: Record<string, string> = {};
+let group: number | undefined;
+
+/** An environment that runs commands here, with a home of its own; each in a group of its own, as Pi runs them. */
 const env = {
-	exec: async (argv: readonly string[], options: { env?: object; onOutput?: (...args: unknown[]) => void }) => {
-		const [program, ...args] = argv;
-		const ran = spawnSync(program!, args, { env: { ...process.env, ...options.env, HOME: join(base, "home") } });
-		options.onOutput?.(String(ran.stdout), context, { stream: "stdout" });
-		options.onOutput?.(String(ran.stderr), context, { stream: "stderr" });
-		return { ok: true, value: { exitCode: ran.status } };
-	},
+	exec: (argv: readonly string[], options: { env?: object; onOutput?: (...args: unknown[]) => void }) =>
+		new Promise((done) => {
+			const [program, ...args] = argv;
+			const child = spawn(program!, args, {
+				detached: true,
+				env: { ...process.env, ...more, ...options.env, HOME: join(base, "home") },
+			});
+			group = child.pid;
+			for (const stream of ["stdout", "stderr"] as const)
+				child[stream].on("data", (data) => options.onOutput?.(String(data), context, { stream }));
+			child.on("close", (exitCode) => done({ ok: true, value: { exitCode: exitCode ?? 137 } }));
+		}),
 } as unknown as Parameters<typeof makeWorktree>[0];
 
+/** Writes a program of the test's own, found before the machine's. */
+const program = (name: string, script: string) => {
+	const bin = join(base, "bin");
+	mkdirSync(bin, { recursive: true });
+	writeFileSync(join(bin, name), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+	more.PATH = `${bin}:${process.env.PATH}`;
+	return join(bin, name);
+};
+
+const FILMS = "https://github.com/acme/films.git";
+
+/**
+ * GitHub, slow: its first two answers wait for `go(1)` and `go(2)`. `asked(n)` waits until it was asked n times.
+ */
+const slowGitHub = () => {
+	const asks = join(base, "asks");
+	const slow = program(
+		"slow",
+		`echo >> "${asks}"\nn=$(($(wc -l < "${asks}")))\nwhile [ "$n" -le 2 ] && [ ! -e "${base}/go-$n" ] && [ -e "${asks}" ]; do sleep 0.02; done\nexec git upload-pack "${base}/origin"`,
+	);
+	mkdirSync(join(base, "home"));
+	writeFileSync(
+		join(base, "home/.gitconfig"),
+		`[protocol "ext"]\n\tallow = always\n[url "ext::${slow}"]\n\tinsteadOf = ${FILMS}\n`,
+	);
+	return {
+		go: (n: number) => writeFileSync(join(base, `go-${n}`), ""),
+		asked: async (times: number) => {
+			while (!existsSync(asks) || readFileSync(asks, "utf8").length < times) await setTimeout(20);
+		},
+	};
+};
+
 beforeEach(() => {
+	more = {};
 	base = realpathSync(mkdtempSync(join(tmpdir(), "pi-projects-git-")));
 	const origin = join(base, "origin");
 	execFileSync("git", ["init", "-q", "-b", "main", origin]);
@@ -265,4 +311,112 @@ it("keeps a worktree whose commits no branch has", async () => {
 	assert.ok(existsSync(folder));
 	git(folder, "branch", "kept");
 	assert.equal(await removeWorktree(env, folder, context), repo);
+});
+
+it("clones again after a first clone that was cut short", { timeout: 30_000 }, async () => {
+	const github = slowGitHub();
+	const stopped = makeWorktree(env, FILMS, "one", context);
+	await github.asked(1);
+	process.kill(-group!, "SIGKILL");
+	await assert.rejects(stopped);
+	github.go(2);
+	const { folder } = await makeWorktree(env, FILMS, "one", context);
+	assert.ok(existsSync(join(folder, "b.txt")));
+});
+
+it("gives each of two threads that need the same first clone its worktree", { timeout: 30_000 }, async () => {
+	const github = slowGitHub();
+	const first = makeWorktree(env, FILMS, "one", context);
+	await github.asked(1);
+	const second = makeWorktree(env, FILMS, "two", context);
+	await github.asked(2);
+	// The one that began later is done first.
+	github.go(2);
+	assert.ok(existsSync(join((await second).folder, "b.txt")));
+	github.go(1);
+	assert.ok(existsSync(join((await first).folder, "b.txt")));
+	assert.deepEqual(
+		readdirSync(join(base, "home/.pi-projects/.clones")),
+		["acme-films"],
+		"one clone, nothing beside it",
+	);
+});
+
+it("passes by a clone that was cut short before, and leaves what is in it", async () => {
+	const clones = join(base, "home/.pi-projects/.clones");
+	const half = join(clones, "acme-films");
+	mkdirSync(half, { recursive: true });
+	git(half, "init", "-q");
+	git(half, "remote", "add", "origin", FILMS);
+	// Where git points it until a clone is whole.
+	writeFileSync(join(half, ".git/HEAD"), "ref: refs/heads/.invalid\n");
+	writeFileSync(join(half, "mine.txt"), "mine\n");
+	// What later versions leave when they are killed: an old one goes, one that may be at work stays.
+	for (const name of [".new-old", ".new-now"]) mkdirSync(join(clones, name));
+	const before = Date.now() / 1000 - 7_200;
+	utimesSync(join(clones, ".new-old"), before, before);
+	writeFileSync(join(base, "home/.gitconfig"), `[url "${join(base, "origin")}"]\n\tinsteadOf = ${FILMS}\n`);
+	for (const branch of ["one", "two"])
+		assert.ok(existsSync(join((await makeWorktree(env, FILMS, branch, context)).folder, "b.txt")));
+	assert.deepEqual(readdirSync(clones).toSorted(), [".new-now", "acme-films", "acme-films-2"]);
+	assert.ok(existsSync(join(half, "mine.txt")));
+});
+
+it("keeps no clone of a repository without commits", async () => {
+	mkdirSync(join(base, "home"));
+	execFileSync("git", ["init", "-q", join(base, "empty")]);
+	writeFileSync(join(base, "home/.gitconfig"), `[url "${join(base, "empty")}"]\n\tinsteadOf = ${FILMS}\n`);
+	await assert.rejects(makeWorktree(env, FILMS, "one", context), /HEAD/);
+	assert.deepEqual(readdirSync(join(base, "home/.pi-projects/.clones")), []);
+});
+
+it("reaches the remote the way the person set for git", async () => {
+	const log = join(base, "log");
+	const serve = `[ "$1" != -G ] || exit 1\necho "$(basename "$0") $*" >> "${log}"\nexec git upload-pack "${base}/origin"`;
+	const ssh = program("ssh", serve);
+	const tunnel = program("tunnel", serve);
+	program("gh", "exit 1");
+	mkdirSync(join(base, "home"));
+	git(repo, "remote", "set-url", "origin", "git@github.com:acme/films.git");
+	const reached = async (branch: string, from = repo) => {
+		rmSync(log, { force: true });
+		assert.equal((await makeWorktree(env, from, branch, context)).fresh, true);
+		return readFileSync(log, "utf8");
+	};
+	assert.match(await reached("plain"), /^ssh -oBatchMode=yes /);
+	git(repo, "config", "core.sshCommand", `${ssh} -i work`);
+	assert.match(await reached("config"), /^ssh -i work -oBatchMode=yes /);
+	more.GIT_SSH_COMMAND = "ssh -i mine";
+	assert.match(await reached("variable"), /^ssh -i mine -oBatchMode=yes /);
+	more.GIT_SSH_COMMAND = tunnel;
+	assert.doesNotMatch(await reached("other"), /^ssh|BatchMode/);
+	delete more.GIT_SSH_COMMAND;
+	git(repo, "config", "--unset", "core.sshCommand");
+	more.GIT_SSH = tunnel;
+	assert.doesNotMatch(await reached("program"), /^ssh|BatchMode/);
+	delete more.GIT_SSH;
+	// For a first clone too, also where it is set for some addresses only.
+	writeFileSync(join(base, "home/work"), `[core]\n\tsshCommand = ssh -i work\n`);
+	writeFileSync(
+		join(base, "home/.gitconfig"),
+		`[includeIf "hasconfig:remote.*.url:git@github.com:acme/**"]\n\tpath = work\n`,
+	);
+	assert.match(await reached("clone", "git@github.com:acme/films.git"), /^(ssh -i work -oBatchMode=yes .*\n)+$/);
+});
+
+it("says so when git is too old", async () => {
+	const { folder } = await makeWorktree(env, repo, "cut", context);
+	const real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+	const be = (version: string) =>
+		program("git", `[ "$1" != version ] || { echo "git version ${version}"; exit; }\nexec ${real} "$@"`);
+	for (const old of ["2.25.1", "2.30.2 (Apple Git-130)", "1.99.0"]) {
+		be(old);
+		const why = ({ message }: Error) => message.includes(`need git 2.31 or newer, and this machine has ${old}`);
+		await assert.rejects(makeWorktree(env, repo, "old", context), why);
+		await assert.rejects(removeWorktree(env, folder, context), why);
+	}
+	for (const [n, good] of ["2.31.0", "2.39.5 (Apple Git-154)", "2.52.0.windows.1", "3.0.0"].entries()) {
+		be(good);
+		await makeWorktree(env, repo, `good-${n}`, context);
+	}
 });
