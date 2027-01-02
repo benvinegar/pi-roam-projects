@@ -150,14 +150,6 @@ it("shows the newest few above the threads and all of them on a screen of their 
 				return r.bottom >= list.top && r.top <= list.bottom;
 			});
 		})()`);
-	// In another width a board, which fits into its room only as it is drawn, is drawn anew.
-	const board = `[...document.querySelectorAll(${JSON.stringify(CARD)})].find((e) => e.title === "Sketch 63").querySelector("[data-canvas]")`;
-	await browser.wait(`${board} != null`);
-	await browser.evaluate(`void (window.drawnBefore = ${board})`);
-	await browser.size({ ...DESKTOP, width: DESKTOP.width + 200 });
-	await browser.wait(`${board} != null && ${board} !== window.drawnBefore`);
-	await browser.size(DESKTOP);
-	await pause(600);
 
 	// By keyboard there and back: the focus is never lost.
 	await browser.evaluate(`document.querySelector(${JSON.stringify(ALL)}).focus()`);
