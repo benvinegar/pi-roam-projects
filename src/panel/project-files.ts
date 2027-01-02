@@ -8,8 +8,8 @@ import { useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Pin, ProjectFile } from "../../contract.ts";
 import { fileKey, fileName, type Item, sameFile, thingKey } from "../shared/items.ts";
+import { useDatedArtifacts } from "./dated-artifacts.ts";
 import { useMachineFiles } from "./machine-files.tsx";
-import { useArtifacts } from "./use-artifacts.ts";
 
 const HOME = ["home"] as const;
 const LISTING = ["entries", "status"] as const;
@@ -35,7 +35,7 @@ export function useProjectFiles(session: SessionId, files: readonly ProjectFile[
 		LISTING,
 	);
 	const listing = listingHold.kind === "ready" ? listingHold.held : undefined;
-	const things = useArtifacts(session);
+	const things = useDatedArtifacts(session);
 
 	// The added and pinned paths on the project's machine, each asked for once per read.
 	const added = useMemo(() => {
@@ -104,7 +104,7 @@ export function useProjectFiles(session: SessionId, files: readonly ProjectFile[
 					name: row.name,
 					thing,
 					thingKind: row.kind,
-					at: row.touchedAt,
+					at: things.at(row),
 					pin: { kind: "thing", thing, name: row.name.slice(0, 200) },
 				});
 			}

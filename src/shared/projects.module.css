@@ -596,15 +596,28 @@
 	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
 }
 
-.artifactNew {
-	position: absolute;
-	inset-block-start: 0.375rem;
-	inset-inline-end: 0.375rem;
+/* Filled for what was never opened, an outline for what changed since. */
+.artifactMark {
 	padding-inline: 0.375rem;
+	border: var(--semantic-dimension-border-width-default) solid
+		var(--semantic-color-background-fill-primary-information);
 	border-radius: var(--semantic-dimension-radius-small);
 	background: var(--semantic-color-background-fill-primary-information);
 	color: var(--semantic-color-text-on-primary-fill);
 	font: var(--semantic-typography-ui-tertiary);
+	white-space: nowrap;
+}
+
+.artifactMark[data-projects-artifact-mark="updated"] {
+	border-color: var(--semantic-color-text-link);
+	background: var(--semantic-color-background-surface);
+	color: var(--semantic-color-text-link);
+}
+
+.artifact > .artifactMark {
+	position: absolute;
+	inset-block-start: 0.375rem;
+	inset-inline-end: 0.375rem;
 }
 
 .artifactName {

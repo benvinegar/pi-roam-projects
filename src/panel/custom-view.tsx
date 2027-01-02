@@ -25,9 +25,9 @@ import { messages } from "../../messages.ts";
 import { useAskPi } from "../chat/ask-pi.tsx";
 import styles from "../shared/projects.module.css";
 import { isPlain, widgetOf } from "./artifact-kinds.ts";
+import { useArtifactAt, useDatedArtifacts } from "./dated-artifacts.ts";
 import { useOpenedVersions, usePressed } from "./opened.ts";
 import { useSeeShown } from "./seen.ts";
-import { useArtifacts } from "./use-artifacts.ts";
 
 /** An artifact as the reader has it in the session: its row, or why there is none. */
 function useArtifact(session: SessionId, artifact: ViewArtifact | undefined) {
@@ -162,7 +162,7 @@ function Closed({
 /** The artifact's own view. Where the reader is in it (its piece) is kept while the tab shows. */
 function Shown({ session, thing }: ShownProps) {
 	const [piece, setPiece] = useState<readonly string[]>([]);
-	useSeeShown(session, thing);
+	useSeeShown(session, thing, useArtifactAt(session, thing));
 	return (
 		<div className={styles.customView} data-projects-view="shown">
 			<HostedView onPiece={setPiece} piece={piece} target={{ kind: "thing", workspace: session, thing }} />
@@ -224,7 +224,7 @@ export function PickArtifact({
 	const { t } = useMessages(messages);
 	const names = useNames();
 	const iconOf = useKindIcon();
-	const artifacts = useArtifacts(session);
+	const artifacts = useDatedArtifacts(session);
 	const [query, setQuery] = useState("");
 	const rows = artifacts.kind === "ready" ? artifacts.rows.filter(({ name }) => matchesWords(name, query)) : [];
 	return (
@@ -261,7 +261,10 @@ export function PickArtifact({
 									</span>
 									<span className={styles.itemName}>{row.name}</span>
 									<span className={styles.itemAbout}>{names.kind(row.kind)}</span>
-									<TimeAgo at={row.touchedAt} className={styles.itemTime} />
+									<TimeAgo
+										at={artifacts.kind === "ready" ? artifacts.at(row) : row.touchedAt}
+										className={styles.itemTime}
+									/>
 								</button>
 							</li>
 						);

@@ -16,6 +16,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { Gives, serveMarks, serveSelections, thingServer } from "@earendil-works/pi-roam/v1/server";
 import {
+	Changed,
 	FILES_KEPT,
 	GOAL_MAX,
 	Listed,
@@ -59,6 +60,9 @@ import { reviewedNow, withoutStatus } from "./src/shared/standing.ts";
 /** How many threads' notes a project keeps, the newest: a long project's old ones go. */
 const NOTES_KEPT = 200;
 
+/** Of how many artifacts a project keeps when they changed, the ones changed last. */
+const CHANGES_KEPT = 1_000;
+
 const Goal = projectsPlugin.thingValue(ProjectKind, "goal", {
 	version: 1,
 	schema: str({ max: GOAL_MAX }),
@@ -79,6 +83,8 @@ const StoredOutputs = projectsPlugin.thingValue(ProjectKind, "outputs", { versio
 const OldPulls = projectsPlugin.thingValue(ProjectKind, "pulls", { version: 1, schema: Pulls, empty: {} });
 
 const StoredSettled = projectsPlugin.thingValue(ProjectKind, "settled", { version: 1, schema: Settled, empty: {} });
+
+const StoredChanged = projectsPlugin.thingValue(ProjectKind, "changed", { version: 1, schema: Changed, empty: {} });
 
 const StoredPulls = projectsPlugin.thingValue(ProjectKind, "own-pulls", { version: 1, schema: Pulls, empty: {} });
 
@@ -135,6 +141,7 @@ export default defineFacet((host) => {
 			Pins,
 			StoredOutputs,
 			StoredSettled,
+			StoredChanged,
 			OldPulls,
 			StoredPulls,
 			Memory,
@@ -167,6 +174,14 @@ export default defineFacet((host) => {
 			const pins = Pins.at(self, thing);
 			const outputs = StoredOutputs.at(self, thing);
 			const settled = StoredSettled.at(self, thing);
+			const changed = StoredChanged.at(self, thing);
+			/** Everything in the session, whoever may see it. */
+			const there = self.get(Gives, { workspace, callerKey: callerKeyOf({ kind: "server" }) }).answers;
+			// What is deleted or moved away leaves no time behind. A session put in the archive has nothing for now.
+			self.on(there, async ({ value: now }, ctx) => {
+				if (now[thing] !== undefined && Object.keys(changed.value.value).some((one) => now[one]?.depth !== 0))
+					await changed.update((before) => keptChanges(before, now), ctx);
+			});
 			const pulls = StoredPulls.at(self, thing);
 			const memory = Memory.at(self, thing);
 			const reacts = Reacts.at(self, thing);
@@ -223,6 +238,19 @@ export default defineFacet((host) => {
 			return {
 				outputs: () => self.derive([outputs.value], ([all]) => outputsOnce(all)),
 				settled: () => settled.value,
+				changed: () =>
+					self.derive([changed.value, given], ([all, seen]) =>
+						Object.fromEntries(Object.entries(all).filter(([one]) => seen[one] !== undefined)),
+					),
+				artifactChanged: async ({ thing: one }, ctx) => {
+					// Only what lives here: the panel lists nothing else.
+					if (there.value[one]?.depth !== 0) return null;
+					await changed.update(({ [one]: _, ...others }) => {
+						const all = [...Object.entries(others), [one, Date.now() as EpochMs] as const];
+						return Object.fromEntries(all.slice(-CHANGES_KEPT));
+					}, ctx);
+					return null;
+				},
 				pulls: () => pulls.value,
 				memory: () => memory.value,
 				reacts: () => reacts.value,
@@ -540,6 +568,11 @@ function newViewId(): string {
 function added(views: readonly View[], view: View): View[] {
 	if (views.length >= VIEWS_KEPT) throw invalid("args", VIEWS_FULL);
 	return [...views, view];
+}
+
+/** `changes`, only of what lives in the session now (`there`). */
+function keptChanges(changes: Changed, there: Readonly<Record<string, { readonly depth: number }>>): Changed {
+	return Object.fromEntries(Object.entries(changes).filter(([one]) => there[one]?.depth === 0));
 }
 
 /** `notes`, only the newest `NOTES_KEPT`. */

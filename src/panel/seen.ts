@@ -4,6 +4,7 @@
 import { type EpochMs, int, map, type SessionId, type ThingId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { usePageSlot } from "@earendil-works/pi-roam/v1/web";
+import { usePaneShown } from "@earendil-works/pi-roam/v1/web/layout";
 import { useCallback, useEffect } from "react";
 import { projectsWeb } from "../../contract.web.ts";
 import type { Thread } from "../shared/threads.ts";
@@ -18,6 +19,12 @@ const SeenThreads = projectsWeb.pageSlot<Seen>("threads-seen", {
 const SeenItems = projectsWeb.pageSlot<Seen>("artifacts-seen", {
 	initial: {},
 	stored: { version: 1, schema: map(int({ min: 0 })) },
+});
+
+const DAY_MS = 86_400_000;
+const SeenSince = projectsWeb.pageSlot<number>("artifacts-since", {
+	initial: 0,
+	stored: { version: 1, schema: int({ min: 0 }) },
 });
 
 /** Whether a thread came to rest after the person last had it open. A resolved one is dealt with. */
@@ -57,12 +64,25 @@ export function useSeenItems(session: SessionId): readonly [Seen, (item: string,
 	return [seen, see];
 }
 
-/** Marks an artifact seen while a custom view shows it: as it was when the view opened, and when it closed. */
-export function useSeeShown(session: SessionId, thing: ThingId): void {
-	const [, setSeen] = usePageSlot(SeenItems, session);
+/** Marks an artifact seen as it was at `at` (none: not known yet), and again with each change, while a custom view shows it. */
+export function useSeeShown(session: SessionId, thing: ThingId, at: EpochMs | undefined): void {
+	const [seen, see] = useSeenItems(session);
+	const shown = usePaneShown();
+	const due = shown && at !== undefined && at > (seen[thing] ?? 0);
 	useEffect(() => {
-		const see = () => setSeen((before) => ({ ...before, [thing]: Date.now() }));
-		see();
-		return see;
-	}, [setSeen, thing]);
+		if (due) see(thing, at);
+	}, [due, see, thing, at]);
+}
+
+/**
+ * Since when an artifact never opened is new on this device: a day before the project first showed here. A project full of
+ * old ones, or the first look with a version that marks them, doesn't greet anyone with all of them.
+ */
+export function useSeenSince(session: SessionId): number {
+	const [since, setSince] = usePageSlot(SeenSince, session);
+	const first = since === 0;
+	useEffect(() => {
+		if (first) setSince((before) => before || Date.now() - DAY_MS);
+	}, [first, setSince]);
+	return first ? Date.now() - DAY_MS : since;
 }

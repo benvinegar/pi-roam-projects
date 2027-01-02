@@ -110,6 +110,10 @@ export const ThreadStatus = oneOf("ready", "waiting");
 export const Settled = map(int<EpochMs>({ min: 0 }));
 export type Settled = Static<typeof Settled>;
 
+/** When an agent of the project last changed each of its artifacts, by the artifact's id. */
+export const Changed = map(int<EpochMs>({ min: 0 }));
+export type Changed = Static<typeof Changed>;
+
 /** What a thread made, and how it says its work stands. */
 export const Output = obj({
 	status: opt(ThreadStatus),
@@ -374,7 +378,7 @@ const ProjectKindV2 = ProjectKindV1.evolve((e) =>
 );
 
 /** Version 3: where a thread stands is the orchestrator's to say too. */
-export const ProjectKind = ProjectKindV2.evolve((e) =>
+const ProjectKindV3 = ProjectKindV2.evolve((e) =>
 	e
 		.addState("settled", Settled)
 		/** Says where a thread stands, with a new line if given; `idle`: there is nothing in it for a person. */
@@ -421,6 +425,51 @@ export const ProjectKind = ProjectKindV2.evolve((e) =>
 				"showArtifact",
 				"setStanding",
 				"workBegan",
+			],
+		}),
+);
+
+/** Version 4: when agents last changed the artifacts. */
+export const ProjectKind = ProjectKindV3.evolve((e) =>
+	e
+		/** Only those the reader may see. */
+		.addState("changed", Changed)
+		/** An agent's call changed an artifact: the worker says so (`src/agents/changed-artifacts.ts`), no tool does. */
+		.addMethod("artifactChanged", obj({ thing: ThingId }), nul())
+		.changeTick("read", {
+			gives: [
+				"goal",
+				"notes",
+				"plans",
+				"files",
+				"pins",
+				"outputs",
+				"pulls",
+				"refreshPulls",
+				"memory",
+				"reacts",
+				"places",
+				"views",
+				"threadModels",
+				"settled",
+				"changed",
+			],
+		})
+		.changeTick("write", {
+			gives: [
+				"read",
+				"setNote",
+				"setPlan",
+				"addFiles",
+				"addPulls",
+				"remember",
+				"editMemory",
+				"pullNews",
+				"newsTold",
+				"showArtifact",
+				"setStanding",
+				"workBegan",
+				"artifactChanged",
 			],
 		}),
 );

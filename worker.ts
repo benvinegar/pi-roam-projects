@@ -64,6 +64,7 @@ import {
 	type ThreadModels,
 } from "./contract.ts";
 import { projectsPlugin } from "./plugin.ts";
+import { artifactChanges } from "./src/agents/changed-artifacts.ts";
 import { givesWork } from "./src/agents/heard.ts";
 import { machineNames } from "./src/agents/machine-names.ts";
 import { modelsNow, SAME, whyNotModel } from "./src/agents/models.ts";
@@ -327,6 +328,8 @@ export default defineFacet((host) => {
 				return undefined;
 			},
 		});
+		/** A document, a widget or a board an agent changes has the time of it. */
+		const artifactsChanged = artifactChanges(() => held);
 		let placesNow: () => readonly Place[] = () => [];
 		let chosenModels: () => ThreadModels = () => ALL_SAME;
 		let standingNow: (thread: ConversationKey) => Standing | undefined = () => undefined;
@@ -368,7 +371,16 @@ export default defineFacet((host) => {
 			return {
 				description:
 					"This session's project: the line each thread shows in the person's list, the project's files and shared memory, and worktrees for threads.",
-				hooks: [neverWait, onlyPlaces, keepsProject, pullsOpened, onlyModels, worksAnew, ...reports.hooks],
+				hooks: [
+					neverWait,
+					onlyPlaces,
+					keepsProject,
+					pullsOpened,
+					onlyModels,
+					worksAnew,
+					artifactsChanged,
+					...reports.hooks,
+				],
 				tasks: reports.tasks,
 				effect: async (h, context) => {
 					machines.follow(here.info.value.workspace, context);
