@@ -19,6 +19,13 @@ write to.
 ### Fixed
 
 - Artifacts beyond the newest fifty or so were missing from **Artifacts** and from **Files** in Context. All are there now.
+- Stopping a thread while it cloned a repository for the first time left that repository unusable for all later threads on
+  that machine. The next thread now clones it again, also where this has happened before.
+- Of several threads started at once on a repository that wasn't on the machine yet, some could fail. Each now gets its
+  worktree.
+- Threads use the ssh command you set for git (`core.sshCommand` or `GIT_SSH_COMMAND`), such as one with a key for work.
+  They ignored it, and then started from code that wasn't up to date.
+- With a git older than 2.31, worktrees were made but could never be removed. Threads are now told that it is too old.
 
 ## [0.10.0]
 

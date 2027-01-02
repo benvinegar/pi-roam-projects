@@ -105,6 +105,11 @@ there yet, it is cloned first. The worktree is removed when the work is merged o
 uncommitted changes, commits that no branch, tag or remote has, or ignored files, such as `.env`, that an install or a
 build wouldn't make again. Agents without Bash make and remove none.
 
+Worktrees need git 2.31 or newer on that machine. A first clone that is stopped half way is not used: the next thread clones
+again. git reaches the remote as you set it up, with your `core.sshCommand` or `GIT_SSH_COMMAND`. Nobody is there to answer
+ssh, so a key with a passphrase has to be in your ssh agent. Removing the plugin leaves `~/.pi-projects` with its clones and
+worktrees.
+
 ## Thread models
 
 Behind the gear, choose which models threads run on:
