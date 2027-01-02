@@ -3,17 +3,18 @@
 // conversation.
 
 import { contribute, defineFacet, MyMarks, Translations } from "@earendil-works/pi-roam/v1";
-import { thingPage, ViewAgendaIcon } from "@earendil-works/pi-roam/v1/web";
+import { Components, componentOf, thingPage, ViewAgendaIcon } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailActions, CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
 import { composerPart, entryRenderer, SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { ChangesEntry, DefaultsKind, HeardEntry, Listed, ProjectKind } from "./contract.ts";
-import { ThreadsPane } from "./contract.web.ts";
+import { ProjectsFeed, ThreadsPane } from "./contract.web.ts";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
 import { TakeAsked } from "./src/chat/ask-pi.tsx";
 import { isKnownProject } from "./src/chat/known-projects.ts";
 import { Starters } from "./src/chat/starters.tsx";
 import { threadLines } from "./src/chat/thread-lines.tsx";
+import { ProjectsFeedView } from "./src/feed/projects-feed.tsx";
 import { OpenThreads } from "./src/panel/open-threads.tsx";
 import { ProjectMake } from "./src/panel/project-make.tsx";
 import { ThreadsPaneView, threadsRoute } from "./src/panel/threads-pane.tsx";
@@ -70,6 +71,7 @@ export default defineFacet((host, self) => {
 		]);
 		return {};
 	});
+	self.contribute(Components, [componentOf(ProjectsFeed, ProjectsFeedView)]);
 	self.contribute(SessionParts, [
 		sidePart({
 			token: ThreadsPane,

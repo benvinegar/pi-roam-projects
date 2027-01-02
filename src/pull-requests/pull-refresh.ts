@@ -1,5 +1,7 @@
 // Keeps the shown pull requests' states fresh: asked for when the list shows and gets a new one, then every minute
 // while the page is in front. The server asks GitHub at most once a minute for each.
+// Another plugin's page has every project at once (`repeats: false`): it asks when they show, and follows after that
+// what the server's watch brings.
 
 import { useAction } from "@earendil-works/pi-roam/v1/web";
 import { useEffect } from "react";
@@ -13,7 +15,7 @@ type Held = Extract<
 	{ readonly kind: "ready" }
 >["held"];
 
-export function usePullRefresh(held: Held | undefined, outputs: Outputs): void {
+export function usePullRefresh(held: Held | undefined, outputs: Outputs, repeats = true): void {
 	const { overlap } = useAction(held);
 	const read = held?.can.read;
 	const pulls = Object.values(outputs)
@@ -25,11 +27,12 @@ export function usePullRefresh(held: Held | undefined, outputs: Outputs): void {
 			if (document.visibilityState === "visible") void overlap((ctx) => read.refreshPulls({}, ctx));
 		};
 		refresh();
+		if (!repeats) return;
 		const timer = setInterval(refresh, EVERY_MS);
 		document.addEventListener("visibilitychange", refresh);
 		return () => {
 			clearInterval(timer);
 			document.removeEventListener("visibilitychange", refresh);
 		};
-	}, [read, overlap, pulls]);
+	}, [read, overlap, pulls, repeats]);
 }

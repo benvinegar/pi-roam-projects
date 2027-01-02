@@ -4,9 +4,10 @@ import { type EpochMs, matchesWords } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey, ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import type { SubagentRow } from "@earendil-works/pi-roam/v1/sessions";
 import type { Notes, Outputs, Plan, Plans, ProjectFile, PullState, Pulls, Settled } from "../../contract.ts";
+import type { ThreadState } from "../../contract.web.ts";
 import { activeAt, type Clock, isUnheard, NO_CLOCK, quietMinutes } from "./quiet.ts";
 
-export type Group = "needs" | "ready" | "failed" | "working" | "waiting" | "idle" | "resolved";
+export type Group = ThreadState | "resolved";
 
 /** The groups in the order the panel shows them. */
 export const GROUPS: readonly Group[] = ["needs", "ready", "failed", "working", "waiting", "idle", "resolved"];
