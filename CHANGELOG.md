@@ -18,6 +18,14 @@ write to.
 
 ### Fixed
 
+- **Undo no longer takes strokes off a board you don't have open.** With a board among the artifacts in the Project panel,
+  Ctrl+Z or ⌘Z pressed in the panel removed what you had drawn there last, and nothing said so. Now only an open board
+  takes it.
+- Space presses buttons again while a board shows in the panel. It did nothing on any button in Pi.
+- **Copy link**, **Share…** and **Copy invite link…** in the command menu no longer act on an artifact that only shows as a
+  small picture in the panel.
+- You are no longer listed as looking at a board whose card is merely in sight.
+- A document's card keeps showing its text while you edit the document, and a board's card always shows the whole drawing.
 - A thread that opened another pull request could stay under **Idle** after the orchestrator had said there was nothing in it
   for you. A new pull request now brings it back to **Ready for review**.
 - The orchestrator wasn't told of an open pull request when a thread reported right after opening it. Now it is.

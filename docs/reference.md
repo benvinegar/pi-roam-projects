@@ -53,6 +53,9 @@ them as a list, the newest first. Its search looks at names and kinds: "board" f
 Right-click one, or press its **⋯**, to pin it, to unpin it or to copy its link. Until you go back with the arrow, the search
 and your place in the list stay, also while you look at an artifact.
 
+A document's small picture is its beginning, a board's its whole drawing, both as they are now. Anything else, and one that
+is still empty, shows its icon. Keys and commands, such as undo on a board, reach an artifact only once it is open.
+
 What was said of a thread holds until it gets new work, or until its last open pull request is merged or closed. When a
 thread reports, the orchestrator is told to resolve it or to say where it stands. Once it says that there is nothing for
 you, the pull requests it has by then don't bring the thread back: that takes the thread's own word, news of one of them,

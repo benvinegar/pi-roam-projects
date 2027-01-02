@@ -540,39 +540,51 @@
 	background: var(--semantic-color-background-fill-ghost-neutral-hover);
 }
 
-/* The artifact's own view, drawn at a page's size and shrunk to the card. */
+/* Takes the icon's place once there is something to show. */
 .artifactPage {
 	position: absolute;
-	inset-block-start: 0;
-	inset-inline-start: 0;
+	inset: 0;
 	display: flex;
-	flex-direction: column;
+	pointer-events: none;
+}
+
+.artifactPage:empty {
+	display: none;
+}
+
+/* A document's beginning, drawn at a page's size and shrunk to the card. */
+.documentPicture {
+	flex: none;
 	inline-size: 250%;
 	block-size: 250%;
 	padding: 12px 20px;
 	background: var(--semantic-color-background-canvas);
-	pointer-events: none;
+	color: var(--semantic-color-text-primary);
+	overflow: hidden;
 	transform: scale(0.4);
 	transform-origin: 0 0;
 }
 
-.artifactSmall > .artifactPage {
+.artifactSmall .documentPicture {
 	inline-size: 600%;
 	block-size: 600%;
 	transform: scale(calc(1 / 6));
 }
 
-/* A board fits what is drawn on it into the room it has by itself, and measures that as seen: shrinking it too left it a
-   fifth of the card. Without its tools, and a document's, which the card has no room for. */
-.artifactPage:has([data-canvas]) {
-	inline-size: 100%;
-	block-size: 100%;
-	padding: 0;
-	transform: none;
+/* A board's drawing on its dots, as Pi's own view of it. */
+.boardPicture {
+	flex: 1;
+	min-inline-size: 0;
+	background:
+		radial-gradient(circle, var(--semantic-color-border-secondary) 1px, transparent 1.5px) 0 0 / 14px 14px
+		var(--semantic-color-background-canvas);
 }
 
-.artifactPage :is([data-canvas-bar], [data-markdown-documents-edit], [data-markdown-documents-comment]) {
-	display: none;
+.boardWords {
+	font-family: var(--semantic-font-family-ui);
+	line-height: 1.25;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
 }
 
 .artifactFoot {
