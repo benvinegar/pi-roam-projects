@@ -98,6 +98,10 @@ export async function openWorld(
 		},
 		/** The person's name, as reports say it. */
 		person: person.name,
+		/** Where the server listens: another port after a restart. */
+		get port() {
+			return t.port;
+		},
 		get errors() {
 			return t.errors;
 		},

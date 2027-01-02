@@ -5,6 +5,7 @@ session's subagents. This is separate from Pi's own projects, which are folders 
 
 - [The sidebar](#the-sidebar)
 - [Threads](#threads)
+- [Automations](#automations)
 - [Thread models](#thread-models)
 - [Pull requests](#pull-requests)
 - [Context](#context)
@@ -120,6 +121,25 @@ Worktrees need git 2.31 or newer on that machine. A first clone that is stopped 
 again. git reaches the remote as you set it up, with your `core.sshCommand` or `GIT_SSH_COMMAND`. Nobody is there to answer
 ssh, so a key with a passphrase has to be in your ssh agent. Removing the plugin leaves `~/.pi-projects` with its clones and
 worktrees.
+
+## Automations
+
+Projects runs nothing on a timer itself. The [Automation](https://github.com/badlogic/pi-roam-automation) plugin does: it
+wakes a session's agent every so often or once at a time, and in a project that agent is the orchestrator. Ask in the chat,
+or make one with **+ New** in the session's settings.
+
+With that plugin installed, the **Threads** tab lists the automations that live in the project, below the threads that need
+you or are at work: the next to run first, then the paused and the done. A row says when it runs next by your clock, and
+whether its last run failed, which for that plugin means that it couldn't be sent. A press opens the automation's own page,
+where you change, pause, run or delete it. The search finds them by name.
+
+Nothing shows without the plugin, while it is off, or where a project has none. Projects doesn't need it and doesn't install
+it. It reads only what Pi's list of a session's things says of each: its name, its state and its next run. Where a later
+version says something else there, the row keeps the name and still opens the page.
+
+What an automation may do, who may make one and how it treats a missed time are that plugin's. Its run reaches the
+orchestrator as a message from it, and what a thread then reports comes back as always. Projects' own rules, such as the
+ticked machines, hold in such a run too.
 
 ## Thread models
 
