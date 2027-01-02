@@ -11,6 +11,9 @@ write to.
   front, after the pinned ones, and its time counts from that change. **View all** shows **New** and **Updated** too.
   Cards and rows never move while your pointer is on the list. Changes made before this version aren't known, nor are
   those people make.
+- The **Threads** tab lists a project's automations when
+  [Automation](https://github.com/badlogic/pi-roam-automation) is installed: each with its next run, or that it is paused,
+  done or failed. A press opens its page.
 
 ### Changed
 

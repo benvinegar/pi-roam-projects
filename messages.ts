@@ -217,6 +217,11 @@ export const messages = inLanguages({
 		stepNext: "To come",
 		starting: "Just started",
 		lastActive: "Last active",
+		automationsCount: (count: number) => `Automations · ${count}`,
+		automationNext: (when: string) => `Next run: ${when}`,
+		automationPaused: "Paused",
+		automationDone: "Done",
+		automationFailed: "Last run failed",
 	},
 	de: {
 		kindTitle: "Projekt mit Threads",
@@ -439,5 +444,10 @@ export const messages = inLanguages({
 		stepNext: "Ausstehend",
 		starting: "Gerade gestartet",
 		lastActive: "Zuletzt aktiv",
+		automationsCount: (count: number) => `Automatisierungen · ${count}`,
+		automationNext: (when: string) => `Nächster Lauf: ${when}`,
+		automationPaused: "Pausiert",
+		automationDone: "Erledigt",
+		automationFailed: "Letzter Lauf fehlgeschlagen",
 	},
 });

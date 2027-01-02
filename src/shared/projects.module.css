@@ -308,6 +308,15 @@
 	place-items: center;
 }
 
+.automationMark {
+	color: var(--semantic-color-text-secondary);
+}
+
+.automationMark svg {
+	inline-size: 1rem;
+	block-size: 1rem;
+}
+
 .threadName {
 	margin-inline-start: var(--semantic-dimension-space-gap-small);
 	overflow-wrap: anywhere;

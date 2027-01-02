@@ -64,6 +64,10 @@ Documents, widgets and boards made in the project are listed in the panel. Any o
 
 *A widget the agent made, pinned as a tab called Progress.*
 
+### Automations
+
+With [Automation](https://github.com/badlogic/pi-roam-automation) installed, a project's panel also lists its automations: work its agent does on a timer, or once at a time.
+
 ### Machines
 
 Threads run on the project's machine. Tick others behind the panel's gear to use those too.

@@ -43,6 +43,7 @@ import { useClock } from "../shared/use-quiet.ts";
 import { type Asks, useWaiting, type Waiting } from "../shared/waiting.ts";
 import { AllArtifacts } from "./all-artifacts.tsx";
 import { Artifacts } from "./artifacts.tsx";
+import { Automations } from "./automations.tsx";
 import { ContextView } from "./context-view.tsx";
 import { CustomView, PickArtifact, RenameView } from "./custom-view.tsx";
 import { Heading } from "./heading.tsx";
@@ -271,6 +272,9 @@ function Tabbed({
 	);
 }
 
+/** What of the list can be folded. */
+type Fold = Group | "artifacts" | "automations";
+
 function ThreadList({
 	session,
 	agent,
@@ -292,8 +296,8 @@ function ThreadList({
 	const project = useProject(session, READ);
 	const [query, setQuery] = useState("");
 	// The groups folded or unfolded by hand; resolved threads start folded.
-	const [folds, setFolds] = useState<ReadonlyMap<Group | "artifacts", boolean>>(new Map([["resolved", true]]));
-	const fold = (group: Group | "artifacts") => setFolds((now) => new Map(now).set(group, now.get(group) !== true));
+	const [folds, setFolds] = useState<ReadonlyMap<Fold, boolean>>(new Map([["resolved", true]]));
+	const fold = (group: Fold) => setFolds((now) => new Map(now).set(group, now.get(group) !== true));
 	const isNew = useIsNew(session);
 	const markSeen = useMarkSeen(session);
 	const hrefOf = useThreadHref(session);
@@ -388,7 +392,17 @@ function ThreadList({
 						takesFocus={takesFocus}
 					/>
 				)}
-				{GROUPS.map((group) => {
+				{LIST.map((group) => {
+					if (group === "automations")
+						return (
+							<Automations
+								folded={folds.get(group) === true}
+								key={group}
+								onFold={() => fold(group)}
+								query={query}
+								session={session}
+							/>
+						);
 					const threads = groups.get(group) ?? [];
 					if (threads.length === 0) return null;
 					const folded = folds.get(group) === true && !searching;
@@ -431,6 +445,11 @@ function ThreadList({
 		</>
 	);
 }
+
+/** The list from top to bottom: what comes by itself stands below what needs someone or goes on now. */
+const LIST: readonly (Group | "automations")[] = GROUPS.flatMap((group) =>
+	group === "working" ? ([group, "automations"] as const) : [group],
+);
 
 const HEADINGS = {
 	needs: "groupNeeds",
