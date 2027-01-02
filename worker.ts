@@ -494,11 +494,12 @@ function noteTool(
 						},
 						ctx,
 					);
+				// Before the status, which is said of this pull request too.
+				if (pull_request !== undefined) await write.addPulls({ conversation, pulls: [pull_request] }, ctx);
 				if (line !== undefined) {
 					if (status === "idle") await write.setStanding({ conversation, line, status }, ctx);
 					else await write.setNote({ conversation, line, ...(status === undefined ? {} : { status }) }, ctx);
 				}
-				if (pull_request !== undefined) await write.addPulls({ conversation, pulls: [pull_request] }, ctx);
 			}, context);
 			return answered({});
 		},

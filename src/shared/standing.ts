@@ -39,6 +39,7 @@ export type Standing = "ready" | "waiting" | "pull" | "nothing";
 
 export function standingOf(output: Output | undefined, isSettled: boolean, pulls: Pulls): Standing {
 	if (output?.status !== undefined) return output.status;
-	const isOpen = output?.pulls.some((url) => pulls[url]?.is.state === "open") === true;
+	// One not read from GitHub yet is most likely just opened, so it counts as open.
+	const isOpen = output?.pulls.some((url) => (pulls[url]?.is.state ?? "open") === "open") === true;
 	return isOpen && !isSettled ? "pull" : "nothing";
 }

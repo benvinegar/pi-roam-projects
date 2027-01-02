@@ -141,3 +141,39 @@ it("changes the list in the turn a report starts, where the orchestrator settles
 	await stands("Clips", undefined, true, "Three clips are done");
 	assert.equal((await w.reports(1)).length, 1);
 });
+
+it("brings a settled thread back with a new pull request, and tells the orchestrator of it", async () => {
+	const pull = (number: number) => `https://github.com/acme/films/pull/${number}`;
+	await w.start({
+		main: [
+			w.code('await spawn("Clips", "aa: go");'),
+			"Started.",
+			"Heard.",
+			w.code(note({ thread: "Clips", status: "idle" })),
+			...Array.from({ length: 9 }, () => "Heard."),
+		],
+		aa: [
+			w.code(note({ line: "Clips are in", pull_request: pull(7) })),
+			"CLIPS.",
+			w.code(note({ line: "Titles are in", pull_request: pull(8) })),
+			"TITLES.",
+			w.code(note({ line: "Nothing to see", pull_request: pull(9), status: "idle" })),
+			"CREDITS.",
+		],
+	});
+	const reminders = async () => (await w.all()).filter(({ from }) => from === "heard").map(({ text }) => text);
+	await w.write("Make a film");
+	await w.reports(1);
+	await w.upTo(2);
+	await w.write("I saw them");
+	await stands("Clips", undefined, true, "Clips are in");
+	await w.write("Add titles", "Clips");
+	await w.reports(2);
+	await stands("Clips", undefined, false, "Titles are in");
+	// GitHub wasn't asked about it yet.
+	assert.match((await reminders()).at(-1)!, /Thread "Clips" reports next\. It has an open pull request/);
+	// What a thread says of itself along with a pull request is said of that one too.
+	await w.write("Add credits", "Clips");
+	await w.reports(3);
+	await stands("Clips", undefined, true, "Nothing to see");
+});

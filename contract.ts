@@ -104,8 +104,8 @@ export const PULLS_KEPT = 60;
 export const ThreadStatus = oneOf("ready", "waiting");
 
 /**
- * The threads the orchestrator said have nothing for a person, by conversation, and when: an open pull request alone
- * doesn't make those ready for review. Until the thread says it is, or its pull request has news.
+ * The threads the orchestrator said have nothing for a person, by conversation, and when: the pull requests they have by
+ * then don't make those ready for review. Until the thread says it is, gets a new one, or has news of one.
  */
 export const Settled = map(int<EpochMs>({ min: 0 }));
 export type Settled = Static<typeof Settled>;

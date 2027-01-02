@@ -18,6 +18,9 @@ write to.
 
 ### Fixed
 
+- A thread that opened another pull request could stay under **Idle** after the orchestrator had said there was nothing in it
+  for you. A new pull request now brings it back to **Ready for review**.
+- The orchestrator wasn't told of an open pull request when a thread reported right after opening it. Now it is.
 - Artifacts beyond the newest fifty or so were missing from **Artifacts** and from **Files** in Context. All are there now.
 - Stopping a thread while it cloned a repository for the first time left that repository unusable for all later threads on
   that machine. The next thread now clones it again, also where this has happened before.

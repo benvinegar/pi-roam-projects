@@ -55,8 +55,8 @@ and your place in the list stay, also while you look at an artifact.
 
 What was said of a thread holds until it gets new work, or until its last open pull request is merged or closed. When a
 thread reports, the orchestrator is told to resolve it or to say where it stands. Once it says that there is nothing for
-you, an open pull request alone doesn't bring the thread back: that takes the thread's own word, or news of the pull
-request. A question, a failure and work under way always show.
+you, the pull requests it has by then don't bring the thread back: that takes the thread's own word, news of one of them,
+or a new one. A question, a failure and work under way always show.
 
 **Resolve** stands on every thread under Ready for review. For any other, right-click it or press its **⋯**, which shows
 when you point at the row or reach it with the keyboard, and always on a touch screen. The menu has what fits the thread now:
@@ -217,8 +217,8 @@ nothing set, a new project is as before.
 Which folder and model a new project starts on is Pi's own setting, **Session defaults**; **Folder and model** leads there.
 
 The defaults are for the whole Pi. Who may change them is as with Session defaults: people with the role Editor or above in
-Global. Others there see them, and agents can't change them. Someone who has only a project shared with them, and no role
-in Global, doesn't get this page, but has the project's gear.
+Global. Others see them, as they see Session defaults: also someone who has only a session shared with them, in that session's
+settings. They see no list of projects there. Agents can't change the defaults.
 
 ## Custom views
 

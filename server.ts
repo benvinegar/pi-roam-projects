@@ -319,6 +319,9 @@ export default defineFacet((host) => {
 					return null;
 				},
 				addPulls: async ({ conversation, pulls: added, opened, since }, ctx) => {
+					const had = pullAddresses(outputs.value.value[conversation]?.pulls ?? []);
+					// What was settled of the thread was before this one.
+					if (pullAddresses(added).some((url) => !had.includes(url))) await unsettle(conversation, ctx);
 					await change(
 						conversation,
 						(before) => ({ ...before, pulls: pullAddresses([...before.pulls, ...added]).slice(-PULLS_KEPT) }),
